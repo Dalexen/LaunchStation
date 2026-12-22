@@ -55,7 +55,7 @@ private final class LauncherPanel: NSPanel {
         if windowIsFullScreen {
             let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
             if let screen { window.setFrame(screen.frame, display: true) }
-            // The glass spreads over a sharp desktop, and the blur fills in behind it.
+            // The desktop starts out sharp and blurs while the icons zoom in.
             window.alphaValue = 1
             blur?.alphaValue = 0
             window.makeKeyAndOrderFront(nil)

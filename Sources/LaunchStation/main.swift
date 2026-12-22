@@ -47,10 +47,20 @@ import SwiftUI
         let event = NSAppleEventManager.shared().currentAppleEvent
         let atLogin = event?.eventID == kAEOpenApplication
             && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
-        if !atLogin { launcher.show() }
+        if !atLogin, !openedFiles { launcher.show() }
     }
 
     private var lastHotkey: Hotkey?
+    /// Opened with an icon pack, so the launcher shouldn't cover the question about it.
+    private var openedFiles = false
+
+    /// Double-clicking an icon pack in Finder.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        openedFiles = true
+        // Later, because macOS can call this before the app has finished launching.
+        DispatchQueue.main.async { [store] in for url in urls where url.isFileURL { store.installPack(url, asking: true) } }
+    }
+
     private let missionControl = MissionControlWatcher()
 
     /// Puts changed settings into effect.
@@ -124,6 +134,10 @@ import SwiftUI
         add("Window", [NSMenuItem(title: "Close", action: #selector(NSWindow.performClose), keyEquivalent: "w")])
         return main
     }
+}
+
+if let preview = Options.current.previewPack {
+    exit(MainActor.assumeIsolated { PackPreview.run(pack: preview.pack, to: preview.output, style: Options.current.previewStyle) })
 }
 
 let delegate = MainActor.assumeIsolated { AppDelegate() }

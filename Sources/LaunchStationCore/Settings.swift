@@ -13,6 +13,15 @@ public enum Shade: String, Codable, CaseIterable, Sendable {
 /// The launcher's own style: its background, search field, folders and buttons.
 public enum Look: String, Codable, CaseIterable, Sendable {
     case glass, sequoia, linen
+
+    /// The built-in icon pack that matches. Liquid Glass needs none, since macOS draws glass icons itself.
+    public var packID: String? {
+        switch self {
+        case .glass: nil
+        case .sequoia: "com.launchstation.flat"
+        case .linen: "com.launchstation.skeuomorphic"
+        }
+    }
 }
 
 /// Everything about appearance. Decoding never fails: anything missing or out of range gets its default.
@@ -25,6 +34,22 @@ public struct IconTheme: Codable, Hashable, Sendable {
     public var brightness: Double = 0.95
     public var largeIcons = false
     public var look: Look = .glass
+    /// An icon pack's ID, or one of the two values below.
+    public var pack = Self.matchTheme
+
+    /// Use the icon pack that goes with the look.
+    public static let matchTheme = "match"
+    /// Use the icons apps come with.
+    public static let appIcons = "original"
+
+    /// The pack to look for, or nil for the icons apps come with.
+    public var packID: String? {
+        switch pack {
+        case Self.appIcons: nil
+        case Self.matchTheme: look.packID
+        default: pack
+        }
+    }
 
     public init() {}
 
@@ -37,6 +62,7 @@ public struct IconTheme: Codable, Hashable, Sendable {
         brightness = ((try? c.decode(Double.self, forKey: .brightness)) ?? 0.95).clamped(0...1)
         largeIcons = (try? c.decode(Bool.self, forKey: .largeIcons)) ?? false
         look = (try? c.decode(Look.self, forKey: .look)) ?? .glass
+        pack = (try? c.decode(String.self, forKey: .pack)) ?? Self.matchTheme
     }
 }
 

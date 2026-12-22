@@ -65,7 +65,8 @@ struct DragState: Equatable {
     var isCustomizing = false
     var isRenaming = false
     var isShown = false
-    var opening = Opening.done
+    /// True for the first moment of opening, before the icons zoom in.
+    var isZoomedOut = false
     var isFullScreen = false
     var systemDark = false
     let pager = Pager()
@@ -96,10 +97,12 @@ struct DragState: Equatable {
     @ObservationIgnored private var scan = 0
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored let directory: URL
+    let packs: PackLibrary
 
-    init(directory: URL? = nil) {
+    init(directory: URL? = nil, resources: URL? = nil) {
         self.directory = directory ?? Options.current.dataDirectory
             ?? URL.applicationSupportDirectory.appending(path: "LaunchStation", directoryHint: .isDirectory)
+        packs = PackLibrary(resources: resources, directory: self.directory)
         if let saved: Preferences = load("preferences.json") { preferences = saved }
         if var saved: Layout = load("layout.json") { saved.sanitize(); layout = saved }
     }
@@ -322,7 +325,7 @@ struct DragState: Equatable {
         query = ""
         openFolderID = nil
         selection = nil
-        opening = .waiting
+        isZoomedOut = true
         isEditing = false
         isCustomizing = false
         isRenaming = false

@@ -14,6 +14,7 @@ struct SettingsView: View {
             Tab("Appearance", systemImage: "paintbrush") {
                 Form { ThemeControls(store: store) }.formStyle(.grouped)
             }
+            Tab("Icon Packs", systemImage: "square.stack.3d.up") { PackSettings(store: store) }
             Tab("Gesture", systemImage: "hand.draw") { GestureSettings(store: store) }
             Tab("Hidden Apps", systemImage: "eye.slash") { HiddenSettings(store: store) }
             Tab("Layout", systemImage: "square.grid.3x3") { LayoutSettings(store: store) }
@@ -186,6 +187,67 @@ private struct HiddenSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// The installed icon packs, with ways to add, remove and make them.
+private struct PackSettings: View {
+    @Bindable var store: Store
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(store.packs.packs) { installed in
+                    HStack(spacing: 10) {
+                        PackSamples(store: store, installed: installed)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(installed.pack.name)
+                            Text(detail(installed.pack)).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        Spacer()
+                        if store.preferences.theme.packID == installed.id {
+                            Label("In Use", systemImage: "checkmark").foregroundStyle(.secondary)
+                        } else {
+                            Button("Use") { store.preferences.theme.pack = installed.id }
+                        }
+                        if !installed.isBuiltIn { Button("Remove", role: .destructive) { store.removePack(installed) } }
+                    }
+                }
+            } header: { Text("Installed") } footer: {
+                Text("Apps a pack doesn’t cover keep their own icon, reshaped to fit in if the pack asks for it.")
+            }
+            Section {
+                HStack {
+                    Button("Add Icon Pack…") { store.addPack() }
+                    Button("Create a Starter Pack…") { store.createStarterPack() }
+                    Spacer()
+                    Link("How to Make One", destination: URL(string: "https://github.com/Dalexen/LaunchStation/blob/main/docs/ICON-PACKS.md")!)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func detail(_ pack: IconPack) -> String {
+        [pack.author, "\(pack.icons.count) \(pack.icons.count == 1 ? "icon" : "icons")", pack.about].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+/// The first few icons of a pack.
+private struct PackSamples: View {
+    let store: Store
+    let installed: PackLibrary.Installed
+    @State private var images: [CGImage] = []
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(images.indices, id: \.self) { Image(decorative: images[$0], scale: 2).resizable().frame(width: 34, height: 34) }
+        }
+        .frame(width: 102, height: 34, alignment: .leading)
+        .task(id: store.packs.revision) {
+            let art = Array(store.packs.allArt(in: installed).prefix(3))
+            images = await Task.detached { art.compactMap { PackRenderer.render($0, look: IconLook(kind: .color, dark: false), pixels: 68, original: { _ in nil }) } }.value
+        }
     }
 }
 

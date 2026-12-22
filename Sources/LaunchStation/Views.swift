@@ -53,13 +53,10 @@ struct LauncherView: View {
                     ZStack {
                         if store.preferences.theme.look == .linen { LinenBackground() } else { Color.black.opacity(store.preferences.theme.look.dimming) }
                     }
-                        .opacity(store.opening == .waiting ? 0 : 1)
+                        .opacity(store.isZoomedOut ? 0 : 1)
                         .contentShape(Rectangle())
                         .onTapGesture { backgroundTapped() }
                         .accessibilityHidden(true)
-                    if store.opening != .done, store.preferences.theme.look == .glass {
-                        OpeningGlass(size: proxy.size, progress: store.opening == .waiting ? 0 : 1).transition(.opacity)
-                    }
                     if store.isSearching {
                         SearchResults(store: store, metrics: metrics).transition(.opacity)
                     } else {
@@ -91,7 +88,7 @@ struct LauncherView: View {
             }
             .coordinateSpace(.named("launcher"))
         }
-        .onChange(of: store.isShown, initial: true) { _, shown in if shown { playOpening() } else { store.opening = .done } }
+        .onChange(of: store.isShown, initial: true) { _, shown in if shown { zoomIn() } else { store.isZoomedOut = false } }
         .animation(.smooth(duration: 0.26), value: store.openFolderID)
         .animation(.smooth(duration: 0.26), value: store.isCustomizing)
         .animation(.smooth(duration: 0.26), value: store.isEditing)
@@ -100,18 +97,14 @@ struct LauncherView: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// Runs the opening animation, or skips it with Reduce Motion.
-    private func playOpening() {
-        guard !reduceMotion else { store.opening = .done; return }
-        store.opening = .waiting
+    /// Starts the icons off large and lets them settle, or shows them at once with Reduce Motion.
+    private func zoomIn() {
+        guard !reduceMotion else { store.isZoomedOut = false; return }
+        store.isZoomedOut = true
         Task {
             // One frame at the starting size, or there is nothing to grow from.
             try? await Task.sleep(for: .milliseconds(20))
-            guard store.opening == .waiting else { return }
-            withAnimation(.smooth(duration: 0.55)) { store.opening = .spreading }
-            try? await Task.sleep(for: .milliseconds(360))
-            guard store.opening == .spreading else { return }
-            withAnimation(.smooth(duration: 0.3)) { store.opening = .done }
+            withAnimation(.smooth(duration: 0.5)) { store.isZoomedOut = false }
         }
     }
 
@@ -191,7 +184,8 @@ extension Store {
     /// What to ask `IconProvider` for to draw an app at a size.
     func iconRequest(_ id: String, size: CGFloat, scale: CGFloat, look: IconLook? = nil) -> IconRequest {
         // Sizes are rounded up so resizing a window reuses renders.
-        IconRequest(path: id, stamp: apps[id]?.stamp ?? 0, look: look ?? self.look, pixels: Int((size * scale / 32).rounded(.up)) * 32)
+        IconRequest(path: id, stamp: apps[id]?.stamp ?? 0, look: look ?? self.look, pixels: Int((size * scale / 32).rounded(.up)) * 32,
+                    art: apps[id].flatMap { packs.art(for: $0, pack: preferences.theme.packID) })
     }
 
     /// Renders the grid's icons ahead of time, so the launcher doesn't open with blanks.
@@ -668,6 +662,7 @@ struct ThemeControls: View {
         let theme = store.preferences.theme
         VStack(spacing: 16) {
             LookPicker(store: store)
+            PackPicker(store: store)
             HStack(spacing: 8) {
                 ForEach(IconStyle.allCases, id: \.self) { style in
                     let selected = theme.style == style
@@ -715,6 +710,27 @@ struct ThemeControls: View {
         var theme = store.preferences.theme
         theme.style = style
         return IconLook(theme: theme, systemDark: store.systemDark)
+    }
+}
+
+/// Chooses the icon pack.
+private struct PackPicker: View {
+    @Bindable var store: Store
+
+    var body: some View {
+        let look = store.preferences.theme.look, packs = store.packs.packs, chosen = store.preferences.theme.pack
+        Picker("Icons", selection: $store.preferences.theme.pack) {
+            Text("Match Theme (\(store.packs.pack(look.packID)?.pack.name ?? "Liquid Glass"))").tag(IconTheme.matchTheme)
+            Text("App Icons").tag(IconTheme.appIcons)
+            Section("Icon Packs") {
+                ForEach(packs) { Text($0.pack.name).tag($0.id) }
+                // Keeps the menu from going blank when the chosen pack has been removed.
+                if chosen != IconTheme.matchTheme, chosen != IconTheme.appIcons, store.packs.pack(chosen) == nil {
+                    Text("Missing pack").tag(chosen)
+                }
+            }
+        }
+        .pickerStyle(.menu)
     }
 }
 

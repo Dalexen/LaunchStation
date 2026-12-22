@@ -9,6 +9,22 @@
     {
       "layers": [
         {
+          "image-name": "details.svg",
+          "name": "details"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.2
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
           "image-name": "rocket.svg",
           "name": "rocket"
         }
@@ -25,17 +41,17 @@
     {
       "layers": [
         {
-          "image-name": "grid.svg",
-          "name": "grid"
+          "image-name": "flame.svg",
+          "name": "flame"
         }
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.4
+        "opacity": 0.3
       },
       "translucency": {
-        "enabled": true,
-        "value": 0.4
+        "enabled": false,
+        "value": 0.5
       }
     }
   ],

@@ -34,6 +34,7 @@ An app that goes missing or is hidden leaves a `Slot` behind. Slots are used in 
 - `LauncherMetrics` and `GridMetrics` work out every position. Drawing and hit testing both use them, so they can't disagree.
 - `PageStrip` holds all pages in one view and slides it with Core Animation. The slide runs in macOS's render server and stays smooth when the app is busy.
 - `IconProvider` draws icons in the background and caches them by path, version, look and size.
+- An icon pack replaces the first step. `PackLibrary` finds the icon for an app and describes it as a `PackArt`, which is part of the cache key. `PackRenderer` draws it, using only Core Graphics.
 - Themes (`Look`) change surfaces, not structure. `Looks.swift` has one function for each kind of surface.
 
 ## Private API
@@ -49,7 +50,12 @@ An app that goes missing or is hidden leaves a `Slot` behind. Slots are used in 
 Everything is in `~/Library/Application Support/LaunchStation`:
 
 - `layout.json` and `preferences.json` are written shortly after each change. A file that can't be read is renamed to end in `.damaged`, not overwritten.
+- `Icon Packs` holds the packs the user added. [ICON-PACKS.md](ICON-PACKS.md) describes the format.
 - `Layout Before Import.json` is the last layout that an import replaced.
+
+## Icon packs aren't trusted
+
+A pack may come from anyone. `IconPack.load` checks every name, path, color and size before anything is drawn, and refuses links, paths that lead out of the pack, and SVG features that could load something else. Installing copies only the files the manifest mentions, then checks the copy again.
 
 ## Testing by hand
 

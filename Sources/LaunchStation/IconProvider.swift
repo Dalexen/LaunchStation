@@ -42,6 +42,8 @@ struct IconRequest: Hashable {
     var look: IconLook
     /// Pixels per side.
     var pixels: Int
+    /// Set when an icon pack draws this app.
+    var art: PackArt?
 }
 
 /// Renders and caches icons off the main thread.
@@ -79,27 +81,35 @@ final class IconProvider: @unchecked Sendable {
         return any
     }
 
+    /// Carries a finished icon from the drawing thread to whoever is waiting.
+    private final class Result: @unchecked Sendable { var image: CGImage? }
+
     /// Draws the icon in the background unless it is cached. Cancelling the task skips the work if it hasn't started.
     func image(_ request: IconRequest) async -> CGImage? {
         if let image = cached(request) { return image }
-        let operation = BlockOperation()
+        let operation = BlockOperation(), result = Result()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 operation.addExecutionBlock { [unowned operation] in
                     guard !operation.isCancelled else { return }
                     autoreleasepool {
-                        if self.cached(request) == nil, let image = self.render(request) {
-                            self.cache.setObject(image, forKey: Key(request), cost: image.bytesPerRow * image.height)
-                            self.cache.setObject(image, forKey: Key(Self.anySize(request)), cost: 0)
-                        }
+                        if let ready = self.cached(request) { result.image = ready; return }
+                        guard let image = self.render(request) else { return }
+                        result.image = image
+                        self.cache.setObject(image, forKey: Key(request), cost: image.bytesPerRow * image.height)
+                        self.cache.setObject(image, forKey: Key(Self.anySize(request)), cost: 0)
                     }
                 }
-                // Runs for cancelled operations too, so the continuation always resumes.
-                operation.completionBlock = { continuation.resume(returning: self.cached(request)) }
+                // Runs for cancelled operations too, so the continuation always resumes. The result doesn't come from
+                // the cache, because macOS empties that when memory is short, which can be at any moment.
+                operation.completionBlock = { continuation.resume(returning: result.image) }
                 queue.addOperation(operation)
             }
         } onCancel: { operation.cancel() }
     }
+
+    /// Forgets every icon, as macOS does when memory is short.
+    func emptyCache() { cache.removeAllObjects() }
 
     /// Asks macOS for the icon in this look, and falls back to filters if it can't help.
     private func render(_ request: IconRequest) -> CGImage? {
@@ -108,6 +118,9 @@ final class IconProvider: @unchecked Sendable {
         // The system may hand back a larger 16-bit image than asked for, so bring it down to size.
         func system(_ dark: Bool, mono: Bool = false, tint: CGColor? = nil) -> CGImage? {
             IBCreateIcon(url, points, 2, dark ? .dark : .light, mono, tint).flatMap { Self.resized($0, to: request.pixels) }
+        }
+        if let art = request.art, let image = PackRenderer.render(art, look: request.look, pixels: request.pixels, original: { system($0) ?? self.plain(request) }) {
+            return image
         }
         switch request.look.kind {
         case .color:
