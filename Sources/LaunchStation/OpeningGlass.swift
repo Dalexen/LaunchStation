@@ -1,3 +1,4 @@
+import LaunchStationCore
 import SwiftUI
 
 enum Opening { case waiting, spreading, done }
@@ -18,21 +19,29 @@ struct OpeningGlass: View, Animatable {
     }
 
     var body: some View {
-        // Closes a little before the end, or the last speck would linger as the animation slows down.
-        let scale = max(0, 1.1 * (1 - progress / 0.96))
+        let scale = max(0, 1.1 * (1 - progress))
+        // The animation slows down at the end, and a small bright oval would hang in the center.
+        // So the edge fades and the glass fills in while the opening is still large.
+        let edge = ((scale - 0.3) / 0.4).clamped(0...1)
+        let filled = 1 - ((scale - 0.2) / 0.45).clamped(0...1)
         let hole = Hole(scale: scale)
         ZStack {
             Color.clear.glassEffect(.clear, in: Rectangle())
-                .mask { hole.fill(style: FillStyle(eoFill: true)) }
+                .mask {
+                    ZStack {
+                        hole.fill(style: FillStyle(eoFill: true))
+                        Rectangle().opacity(filled)
+                    }
+                }
                 // The glow below is larger than the screen and would stretch this with it.
                 .frame(width: size.width, height: size.height)
-            if scale > 0 {
+            if edge > 0 {
                 Image(decorative: EdgeLight.image(for: size), scale: 1)
                     .resizable()
                     .frame(width: size.width + EdgeLight.margin * 2, height: size.height + EdgeLight.margin * 2)
                     .scaleEffect(scale)
-                    .opacity(min(1, scale * 4))
-                Hole.outline(size, scale: scale).stroke(.white.opacity(0.8), lineWidth: 2)
+                    .opacity(edge)
+                Hole.outline(size, scale: scale).stroke(.white.opacity(0.8 * edge), lineWidth: 2)
                     .frame(width: size.width, height: size.height)
             }
         }
