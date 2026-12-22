@@ -39,6 +39,7 @@ import SwiftUI
         lastHotkey = store.preferences.hotkey
         hotkeys.register(lastHotkey)
         apply(store.preferences)
+        missionControl.start()
         store.start()
 
         // Opened at login, it waits quietly. Opened by hand, it shows itself.
@@ -49,6 +50,7 @@ import SwiftUI
     }
 
     private var lastHotkey: Hotkey?
+    private let missionControl = MissionControlWatcher()
 
     private func apply(_ preferences: Preferences) {
         gestures?.isEnabled = preferences.gestureEnabled
@@ -60,7 +62,10 @@ import SwiftUI
     }
 
     private func recognized(_ gesture: TrackpadGesture) {
-        if gesture == store.preferences.gesture { launcher.show() }
+        if gesture == store.preferences.gesture {
+            // That swipe is meant for Mission Control, which closes with it.
+            if !missionControl.isOpen { launcher.show() }
+        }
         else if gesture == store.preferences.gesture.opposite { launcher.hide() }
     }
 

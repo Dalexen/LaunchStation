@@ -19,6 +19,8 @@ private final class LauncherPanel: NSPanel {
     private var monitor: Any?
     private var lastWheelTurn = Date.distantPast
     private var swiping = false
+    private let gestureBlocker = SystemGestureBlocker()
+    private weak var blur: NSView?
 
     init(store: Store) {
         self.store = store
@@ -50,9 +52,12 @@ private final class LauncherPanel: NSPanel {
         if windowIsFullScreen {
             let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
             if let screen { window.setFrame(screen.frame, display: true) }
-            window.alphaValue = 0
+            // The glass spreads over a sharp desktop, and the blur fills in behind it.
+            window.alphaValue = 1
+            blur?.alphaValue = 0
             window.makeKeyAndOrderFront(nil)
-            NSAnimationContext.runAnimationGroup { $0.duration = 0.2; window.animator().alphaValue = 1 }
+            NSAnimationContext.runAnimationGroup { $0.duration = 0.45; blur?.animator().alphaValue = 1 }
+            gestureBlocker.isBlocking = true
         } else {
             window.makeKeyAndOrderFront(nil)
         }
@@ -66,6 +71,7 @@ private final class LauncherPanel: NSPanel {
         store.isShown = false
         store.saveNow()
         removeMonitor()
+        gestureBlocker.isBlocking = false
         guard let window else { return }
         guard windowIsFullScreen else { window.orderOut(nil); return }
         NSAnimationContext.runAnimationGroup {
@@ -74,9 +80,19 @@ private final class LauncherPanel: NSPanel {
         } completionHandler: { [weak self] in
             MainActor.assumeIsolated {
                 // It may have been opened again while fading out.
-                if self?.store.isShown == false { window.orderOut(nil) }
+                guard let self, !self.store.isShown else { return }
+                window.orderOut(nil)
+                self.offerGestureBlocking()
             }
         }
+    }
+
+    /// Asks once, after the launcher has been used and is out of the way of macOS's dialog.
+    private func offerGestureBlocking() {
+        let key = "askedForAccessibility"
+        guard !SystemGestureBlocker.isAllowed, !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        SystemGestureBlocker.requestPermission()
     }
 
     /// Opening an app closes the full-screen launcher. In window mode there's nothing to get out of the way of.
@@ -123,9 +139,8 @@ private final class LauncherPanel: NSPanel {
         window.appearance = NSAppearance(named: .darkAqua)
         window.delegate = self
 
-        let backdrop: NSView
+        let backdrop = NSView()
         if Options.current.demoBackdrop {
-            backdrop = NSView()
             let gradient = NSHostingView(rootView: LinearGradient(colors: [Color(red: 0.86, green: 0.30, blue: 0.24), Color(red: 0.36, green: 0.12, blue: 0.40), Color(red: 0.12, green: 0.10, blue: 0.32)],
                                                               startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea())
             gradient.sizingOptions = []
@@ -136,7 +151,9 @@ private final class LauncherPanel: NSPanel {
             blur.material = .fullScreenUI
             blur.blendingMode = .behindWindow
             blur.state = .active
-            backdrop = blur
+            blur.autoresizingMask = [.width, .height]
+            backdrop.addSubview(blur)
+            self.blur = blur
         }
         let host = NSHostingView(rootView: LauncherView(store: store).ignoresSafeArea())
         host.sizingOptions = []

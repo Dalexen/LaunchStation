@@ -110,6 +110,7 @@ private struct HotkeyRecorder: View {
 
 private struct GestureSettings: View {
     @Bindable var store: Store
+    @State private var isAllowed = SystemGestureBlocker.isAllowed
     private static let names: [TrackpadGesture: String] = [
         .swipeDown: "Swipe down", .swipeUp: "Swipe up", .swipeLeft: "Swipe left", .swipeRight: "Swipe right", .pinchIn: "Pinch in", .pinchOut: "Spread",
     ]
@@ -126,6 +127,15 @@ private struct GestureSettings: View {
             } footer: {
                 Text("\(Self.names[gesture.opposite]!) with four fingers closes it.")
             }
+            Section {
+                LabeledContent("Block Mission Control while open") {
+                    if isAllowed { Text("On") } else { Button("Allow…") { SystemGestureBlocker.requestPermission() } }
+                }
+            } footer: {
+                Text(isAllowed ? "Swipes for Mission Control and Spaces do nothing until you close LaunchStation."
+                     : "Needs the Accessibility permission. Without it, swiping up closes LaunchStation and opens Mission Control too.")
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in isAllowed = SystemGestureBlocker.isAllowed }
             if store.preferences.gestureEnabled, let conflict = GestureCenter.conflict(for: gesture) {
                 Section {
                     Label("macOS also uses this gesture for \(conflict), so both will happen. Switch that gesture to three fingers, or turn it off, in Trackpad settings.", systemImage: "exclamationmark.triangle")

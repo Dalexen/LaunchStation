@@ -48,22 +48,14 @@ struct LauncherView: View {
             let metrics = LauncherMetrics(size: proxy.size, preferences: store.preferences)
             ZStack {
                 ZStack {
-                    Color.black.opacity(0.18)
+                    Color.black.opacity(0.12)
                         .contentShape(Rectangle())
                         .onTapGesture { backgroundTapped() }
                         .accessibilityHidden(true)
                     if store.isSearching {
                         SearchResults(store: store, metrics: metrics).transition(.opacity)
                     } else {
-                        PageStrip(store: store, pager: store.pager, width: proxy.size.width) {
-                            ForEach(Array(store.shown.pages.enumerated()), id: \.offset) { index, items in
-                                PageView(store: store, metrics: metrics, items: items, isCurrent: index == store.page)
-                                    .offset(x: CGFloat(index) * proxy.size.width)
-                                    .accessibilityHidden(index != store.page)
-                            }
-                        }
-                        .blur(radius: store.openFolderID == nil ? 0 : 14)
-                        .opacity(store.openFolderID == nil ? 1 : 0.45)
+                        PageStrip(store: store, metrics: metrics)
                         .allowsHitTesting(store.openFolderID == nil && !store.isCustomizing)
                         .accessibilityHidden(store.openFolderID != nil || store.isCustomizing)
                     }
@@ -81,6 +73,7 @@ struct LauncherView: View {
                 }
                 .simultaneousGesture(dragGesture(metrics))
 
+                if store.opening != .done { OpeningGlass(size: proxy.size, opening: store.opening) }
                 if store.openFolderID == nil { chrome(metrics) }
                 if store.isCustomizing {
                     CustomizePanel(store: store)
@@ -91,13 +84,30 @@ struct LauncherView: View {
             }
             .coordinateSpace(.named("launcher"))
         }
-        .scaleEffect(store.isShown || reduceMotion || !store.isFullScreen ? 1 : 1.08)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: store.isShown)
+        // Closing draws back a little as it fades. Opening has its own effect.
+        .scaleEffect(store.isShown || reduceMotion || !store.isFullScreen ? 1 : 0.94)
+        .animation(store.isShown || reduceMotion ? nil : .smooth(duration: 0.18), value: store.isShown)
+        .onChange(of: store.isShown, initial: true) { _, shown in if shown { playOpening() } else { store.opening = .done } }
         .animation(.smooth(duration: 0.26), value: store.openFolderID)
         .animation(.smooth(duration: 0.26), value: store.isCustomizing)
+        .animation(.smooth(duration: 0.26), value: store.isEditing)
         .animation(.smooth(duration: 0.18), value: store.isSearching)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
+    }
+
+    private func playOpening() {
+        guard !reduceMotion else { store.opening = .done; return }
+        store.opening = .waiting
+        Task {
+            // One frame at the starting size, or there is nothing to grow from.
+            try? await Task.sleep(for: .milliseconds(20))
+            guard store.opening == .waiting else { return }
+            withAnimation(.spring(duration: 0.62, bounce: 0.26)) { store.opening = .spreading }
+            try? await Task.sleep(for: .milliseconds(400))
+            guard store.opening == .spreading else { return }
+            withAnimation(.smooth(duration: 0.3)) { store.opening = .done }
+        }
     }
 
     private func backgroundTapped() {
@@ -109,7 +119,7 @@ struct LauncherView: View {
         VStack {
             ZStack {
                 SearchField(store: store).frame(width: min(300, metrics.size.width * 0.34))
-                HStack { Spacer(); Toolbar(store: store) }.padding(.trailing, 20)
+                HStack { Spacer(); if store.isEditing { Toolbar(store: store).transition(.blurReplace) } }.padding(.trailing, 20)
             }
             .padding(.top, max(20, metrics.grid.frame.minY * 0.36))
             Spacer()
@@ -130,14 +140,15 @@ struct LauncherView: View {
                     guard !store.isSearching, !store.isCustomizing, !store.isRenaming else { return }
                     if let folder = store.openFolder {
                         let grid = metrics.folder(count: folder.apps.count).grid
-                        guard let slot = grid.slot(at: value.startLocation), folder.apps.indices.contains(slot) else { return }
+                        guard store.isEditing, let slot = grid.slot(at: value.startLocation), folder.apps.indices.contains(slot) else { return }
                         store.beginDrag(.app(folder.apps[slot]), folderID: folder.id, at: value.location)
-                    } else if let slot = metrics.grid.slot(at: value.startLocation), store.layout.pages.indices.contains(store.page),
+                    } else if store.isEditing, let slot = metrics.grid.slot(at: value.startLocation), store.layout.pages.indices.contains(store.page),
                               store.layout.pages[store.page].indices.contains(slot),
                               near(value.startLocation, metrics.grid.center(slot), metrics.icon * 0.75) {
                         store.beginDrag(store.layout.pages[store.page][slot], at: value.location)
                     } else {
                         panStarted = true
+                        store.isPanning = true
                     }
                 }
                 if let drag = store.drag {
@@ -160,6 +171,7 @@ struct LauncherView: View {
                     store.finishSwipe(velocity: -value.velocity.width / metrics.size.width)
                 }
                 panStarted = false
+                store.isPanning = false
             }
     }
 
@@ -191,35 +203,12 @@ extension Store {
 
     func finishSwipe(velocity: CGFloat) {
         let target = pager.pull + velocity * 0.18
-        withAnimation(.spring(duration: 0.38, bounce: 0.08)) {
-            if target > 0.35 { turnPage(1) } else if target < -0.35 { turnPage(-1) }
-            pager.pull = 0
-        }
+        if target > 0.35 { turnPage(1) } else if target < -0.35 { turnPage(-1) }
+        pager.settle()
     }
 }
 
-/// Moves the pages without rebuilding them on every swipe event.
-private struct PageStrip<Content: View>: View {
-    let store: Store
-    let pager: Pager
-    let width: CGFloat
-    let content: Content
-
-    init(store: Store, pager: Pager, width: CGFloat, @ViewBuilder content: () -> Content) {
-        self.store = store
-        self.pager = pager
-        self.width = width
-        self.content = content()
-    }
-
-    var body: some View {
-        ZStack { content }
-            .offset(x: -(CGFloat(store.page) + pager.pull) * width)
-            .animation(.spring(duration: 0.38, bounce: 0.08), value: store.page)
-    }
-}
-
-private struct PageView: View {
+struct PageView: View {
     let store: Store
     let metrics: LauncherMetrics
     let items: [LayoutItem]
@@ -229,10 +218,16 @@ private struct PageView: View {
         ZStack {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 ItemView(store: store, item: item, icon: metrics.icon, cell: metrics.grid.cell, showsLabel: metrics.showsLabels, isCurrentPage: isCurrent)
+                    .modifier(Arrival(waiting: isCurrent && store.opening == .waiting, distance: distance(index)))
                     .position(metrics.grid.center(index))
             }
         }
         .animation(.smooth(duration: 0.25), value: items)
+    }
+
+    private func distance(_ index: Int) -> Double {
+        let center = metrics.grid.center(index)
+        return min(1, hypot(center.x - metrics.size.width / 2, center.y) / hypot(metrics.size.width / 2, metrics.size.height))
     }
 }
 
@@ -278,7 +273,7 @@ struct ItemView: View {
             })
             .contextMenu { menu }
             .overlay(alignment: .top) { hideBadge }
-            .modifier(Jiggle(isOn: store.isEditing && isCurrentPage, seed: item.id.hashValue))
+            .modifier(Jiggle(clock: store.clock, isOn: store.isEditing && isCurrentPage, seed: item.id.hashValue))
             .opacity(store.drag?.item.id == item.id ? 0 : 1)
     }
 
@@ -328,7 +323,8 @@ struct ItemView: View {
     private func activate() {
         // Letting go of a long press also presses the button.
         if longPressed { longPressed = false; return }
-        guard Date.now.timeIntervalSince(store.lastDragEnd) > 0.15 else { return }
+        // The page follows the pointer, so a swipe that starts on an app also ends on it.
+        guard !store.isPanning, Date.now.timeIntervalSince(store.lastDragEnd) > 0.15 else { return }
         switch item {
         case .folder(let folder): store.openFolderID = folder.id
         case .app(let id): if !store.isEditing { store.launch(id) }
@@ -353,19 +349,16 @@ struct ItemView: View {
     }
 }
 
-/// Driven by the clock, not a repeating animation, which could leave icons tilted when it stopped.
+/// Driven by a clock, not a repeating animation, which could leave icons tilted when it stopped.
+/// Icons share one clock that only runs while editing, so it costs nothing the rest of the time.
 private struct Jiggle: ViewModifier {
+    let clock: JiggleClock
     let isOn: Bool
     let seed: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let active = isOn && !reduceMotion
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !active)) { timeline in
-            let phase = Double(abs(seed % 100)) / 100 * 2 * .pi
-            let time = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000)
-            content.rotationEffect(.degrees(active ? 1.3 * sin(time * 22 + phase) : 0))
-        }
+        content.rotationEffect(.degrees(isOn && !reduceMotion ? 1.3 * sin(clock.time * 22 + Double(abs(seed % 100)) / 100 * 2 * .pi) : 0))
     }
 }
 
@@ -548,17 +541,13 @@ private struct SearchResults: View {
 
 // MARK: - Chrome
 
+/// Shown after holding down on an app.
 private struct Toolbar: View {
     let store: Store
 
     var body: some View {
         GlassEffectContainer {
             HStack(spacing: 8) {
-                if store.isEditing {
-                    Button("Done") { store.isEditing = false }.buttonStyle(.glassProminent)
-                } else {
-                    button("Edit", "square.grid.3x3") { store.isEditing = true }
-                }
                 button("Customize Icons", "paintbrush") {
                     store.query = ""
                     store.isCustomizing.toggle()
@@ -579,6 +568,12 @@ private struct Toolbar: View {
                 .fixedSize()
                 .glassEffect(.regular.interactive(), in: Capsule())
                 .accessibilityLabel("More")
+                Button("Done") {
+                    store.isCustomizing = false
+                    store.isEditing = false
+                }
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.capsule)
             }
         }
     }

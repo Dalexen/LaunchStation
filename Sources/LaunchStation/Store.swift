@@ -5,7 +5,31 @@ import Observation
 /// Horizontal page position, apart from the store so swiping only moves the page strip.
 @MainActor @Observable final class Pager {
     /// Offset in pages while a swipe is under way.
-    var pull: CGFloat = 0
+    var pull: CGFloat = 0 { didSet { isSettling = false } }
+    /// The swipe has ended and the page should glide into place.
+    @ObservationIgnored private(set) var isSettling = false
+
+    func settle() {
+        pull = 0
+        isSettling = true
+    }
+}
+
+@MainActor @Observable final class JiggleClock {
+    private(set) var time = 0.0
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored var isRunning = false {
+        didSet {
+            guard isRunning != oldValue else { return }
+            task?.cancel()
+            task = isRunning ? Task { [weak self] in
+                while !Task.isCancelled {
+                    self?.time = Date.now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000)
+                    try? await Task.sleep(for: .milliseconds(33))
+                }
+            } : nil
+        }
+    }
 }
 
 struct DragState: Equatable {
@@ -31,13 +55,15 @@ struct DragState: Equatable {
     private(set) var results: [AppRecord] = []
     var openFolderID: String?
     var selection: String?
-    var isEditing = false
+    var isEditing = false { didSet { clock.isRunning = isEditing } }
     var isCustomizing = false
     var isRenaming = false
     var isShown = false
+    var opening = Opening.done
     var isFullScreen = false
     var systemDark = false
     let pager = Pager()
+    let clock = JiggleClock()
 
     // Dragging
     private(set) var drag: DragState?
@@ -49,6 +75,8 @@ struct DragState: Equatable {
     /// Where a drop lands if it comes before the hover delay is up.
     private var quickDrop: (page: Int, slot: Int)?
     private(set) var lastDragEnd = Date.distantPast
+    /// A page is being dragged with the mouse.
+    @ObservationIgnored var isPanning = false { didSet { if !isPanning { lastDragEnd = .now } } }
 
     /// Closes the launcher after an app opens or a panel needs the screen.
     @ObservationIgnored var onDismiss: () -> Void = {}
@@ -261,6 +289,8 @@ struct DragState: Equatable {
         isEditing = false
         isCustomizing = false
         isRenaming = false
+        isPanning = false
+        lastDragEnd = .distantPast
         pager.pull = 0
         clampPage()
     }

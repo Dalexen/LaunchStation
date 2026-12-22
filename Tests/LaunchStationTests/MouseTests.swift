@@ -63,18 +63,46 @@ import Testing
         #expect(opened == ["b"])
     }
 
+    @Test func swipingFromAnAppTurnsThePageAndNothingElse() async {
+        await drag(slot(2), CGPoint(x: slot(2).x - 700, y: slot(2).y))
+        #expect(store.page == 1)
+        #expect(store.layout.pages[0].prefix(3).map(\.id) == ["app:a", "app:b", "app:c"], "apps only move after holding one down")
+        #expect(opened.isEmpty)
+        await drag(slot(0), CGPoint(x: slot(0).x + 40, y: slot(0).y))
+        #expect(opened.isEmpty, "a swipe too short to turn the page doesn't open the app under it")
+    }
+
+    @Test func holdThenDragMovesInOneGo() async {
+        send(.leftMouseDown, slot(0))
+        await until { store.isEditing }
+        for step in 1...6 {
+            send(.leftMouseDragged, CGPoint(x: slot(0).x + (slot(2).x - slot(0).x) * CGFloat(step) / 6, y: slot(0).y))
+            await pause(0.015)
+        }
+        send(.leftMouseUp, slot(2)); await pause(0.25)
+        #expect(store.layout.pages[0].prefix(3).map(\.id) == ["app:b", "app:c", "app:a"])
+        #expect(opened.isEmpty)
+    }
+
     @Test func dragMovesWithoutOpening() async {
+        store.isEditing = true
+        await pause(0.4)
         await drag(slot(0), slot(2))
         #expect(store.layout.pages[0].prefix(3).map(\.id) == ["app:b", "app:c", "app:a"])
         #expect(opened.isEmpty)
+        store.isEditing = false
+        await pause(0.4)
         await click(slot(0))
         #expect(opened == ["b"], "clicking works after a drag")
     }
 
     @Test func folderFromStartToFinish() async throws {
+        store.isEditing = true
+        await pause(0.4)
         await drag(slot(0), slot(2)) { self.store.dropTarget != nil }
         let folder = try #require(store.openFolder)
         #expect(folder.apps == ["c", "a"])
+        store.isEditing = false
         await pause(0.4)
         await click(metrics.folder(count: 2).grid.center(1))
         #expect(opened == ["a"], "apps open from inside a folder")
@@ -85,6 +113,7 @@ import Testing
         await click(slot(1))
         #expect(store.openFolderID == folder.id, "clicking a folder opens it")
 
+        store.isEditing = true
         await pause(0.4)
         await drag(metrics.folder(count: 2).grid.center(0), CGPoint(x: slot(8).x, y: slot(8).y)) { self.store.drag?.folderID == nil && self.store.drag != nil }
         #expect(store.openFolderID == nil)
