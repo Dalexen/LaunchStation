@@ -2,51 +2,103 @@ import SwiftUI
 
 enum Opening { case waiting, spreading, done }
 
-/// Four sheets of glass slide in from the corners and melt together in the middle.
-struct OpeningGlass: View {
+/// A sheet of glass that starts at the edges of the screen and zooms in until it closes over the
+/// center, behind the icons.
+///
+/// The glass itself is a plain rectangle with a mask. Glass cut to a custom outline, or an edge glow
+/// blurred afresh for every frame, is far too slow to animate at this size.
+struct OpeningGlass: View, Animatable {
     let size: CGSize
-    let opening: Opening
+    /// 0 is just off the edges of the screen, 1 covers everything.
+    var progress: Double
+
+    nonisolated var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
 
     var body: some View {
-        let waiting = opening == .waiting
-        // Each ends past the middle, so they overlap and the last seam disappears.
-        let sheet = CGSize(width: size.width * 0.78, height: size.height * 0.78)
-        GlassEffectContainer(spacing: 90) {
-            ZStack {
-                ForEach(0..<4, id: \.self) { corner in
-                    let x: CGFloat = corner % 2 == 0 ? -1 : 1, y: CGFloat = corner < 2 ? -1 : 1
-                    let shape = RoundedRectangle(cornerRadius: 130, style: .continuous)
-                    Color.clear
-                        .frame(width: sheet.width, height: sheet.height)
-                        .glassEffect(.clear, in: shape)
-                        // Gone by the time the sheets meet, or the seams would show as a cross.
-                        .overlay { bevel(shape).opacity(waiting ? 1 : 0).animation(.easeIn(duration: 0.17), value: waiting) }
-                        // From just peeking in at the corner to covering its quarter and more.
-                        .offset(x: x * (waiting ? size.width * 0.8 : size.width * 0.22), y: y * (waiting ? size.height * 0.8 : size.height * 0.22))
-                }
+        // Closes a little before the end, or the last speck would linger as the animation slows down.
+        let scale = max(0, 1.1 * (1 - progress / 0.96))
+        let hole = Hole(scale: scale)
+        ZStack {
+            Color.clear.glassEffect(.clear, in: Rectangle())
+                .mask { hole.fill(style: FillStyle(eoFill: true)) }
+                // The glow below is larger than the screen and would stretch this with it.
+                .frame(width: size.width, height: size.height)
+            if scale > 0 {
+                Image(decorative: EdgeLight.image(for: size), scale: 1)
+                    .resizable()
+                    .frame(width: size.width + EdgeLight.margin * 2, height: size.height + EdgeLight.margin * 2)
+                    .scaleEffect(scale)
+                    .opacity(min(1, scale * 4))
+                Hole.outline(size, scale: scale).stroke(.white.opacity(0.8), lineWidth: 2)
+                    .frame(width: size.width, height: size.height)
             }
-            .frame(width: size.width, height: size.height)
         }
+        .frame(width: size.width, height: size.height)
+        .transaction { $0.animation = nil }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .transition(.opacity)
     }
 
-    /// Light caught in the curved edge: a soft glow inside, a thin rainbow, and a sharp highlight.
-    private func bevel(_ shape: RoundedRectangle) -> some View {
-        ZStack {
-            shape.strokeBorder(.white.opacity(0.3), lineWidth: 46).blur(radius: 20)
-            shape.inset(by: 7).strokeBorder(Self.rainbow, lineWidth: 12).blur(radius: 6).opacity(0.55)
-            shape.strokeBorder(.white.opacity(0.8), lineWidth: 2)
+    /// Everything except a rounded opening in the middle.
+    fileprivate struct Hole: Shape {
+        let scale: CGFloat
+
+        func path(in rect: CGRect) -> Path {
+            var path = Path(rect)
+            if scale > 0 { path.addPath(Self.outline(rect.size, scale: scale)) }
+            return path
         }
-        .clipShape(shape)
-        .blendMode(.plusLighter)
+
+        static func outline(_ size: CGSize, scale: CGFloat) -> Path {
+            let width = size.width * scale, height = size.height * scale
+            return Path(roundedRect: CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2, width: width, height: height),
+                        cornerRadius: min(width, height) * 0.3, style: .continuous)
+        }
+    }
+}
+
+/// Light caught in the curved edge of the glass: a soft glow and a thin rainbow around the opening.
+/// Drawn once for each screen size, then only scaled.
+@MainActor private enum EdgeLight {
+    static let margin: CGFloat = 110
+    private static var cached: (size: CGSize, image: CGImage)?
+
+    static func image(for size: CGSize) -> CGImage {
+        if let cached, cached.size == size { return cached.image }
+        let renderer = ImageRenderer(content: Drawing(size: size))
+        renderer.scale = 1
+        guard let image = renderer.cgImage else { return CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()! }
+        cached = (size, image)
+        return image
     }
 
-    private static let rainbow = AngularGradient(colors: [
-        Color(red: 0.4, green: 0.85, blue: 1), Color(red: 0.75, green: 0.6, blue: 1), Color(red: 1, green: 0.6, blue: 0.75),
-        Color(red: 1, green: 0.85, blue: 0.55), Color(red: 0.6, green: 1, blue: 0.8), Color(red: 0.4, green: 0.85, blue: 1),
-    ], center: .center)
+    private struct Drawing: View {
+        let size: CGSize
+
+        var body: some View {
+            let outline = OpeningGlass.Hole.outline(size, scale: 1).offsetBy(dx: margin, dy: margin)
+            let full = CGSize(width: size.width + margin * 2, height: size.height + margin * 2)
+            ZStack {
+                outline.stroke(.white.opacity(0.4), lineWidth: 80).blur(radius: 26)
+                outline.stroke(rainbow, lineWidth: 34).blur(radius: 9).opacity(0.65)
+            }
+            .frame(width: full.width, height: full.height)
+            // Only on the glass, not in the opening.
+            .mask {
+                Path { $0.addRect(CGRect(origin: .zero, size: full)); $0.addPath(outline) }.fill(style: FillStyle(eoFill: true))
+            }
+        }
+
+        private var rainbow: AngularGradient {
+            AngularGradient(colors: [
+                Color(red: 0.4, green: 0.85, blue: 1), Color(red: 0.75, green: 0.6, blue: 1), Color(red: 1, green: 0.6, blue: 0.75),
+                Color(red: 1, green: 0.85, blue: 0.55), Color(red: 0.6, green: 1, blue: 0.8), Color(red: 0.4, green: 0.85, blue: 1),
+            ], center: .center)
+        }
+    }
 }
 
 /// Icons come in from beyond the screen's corners and settle into the grid, as Launchpad's did,

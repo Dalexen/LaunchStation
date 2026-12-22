@@ -11,7 +11,7 @@ A full-screen app launcher for macOS 26 and later, in place of the Apps app. It 
 - **Pages and folders.** Hold down on an app to start editing. Then drag to rearrange, drop one app on another to make a folder, or hold at the edge to change page.
 - **Four-finger gesture.** Swipe down with four fingers to open, up to close, without setting off Mission Control. Other swipes and pinches can be chosen in Settings.
 - **Three themes.** Liquid Glass, Sequoia (the flat, blurred Launchpad) and Lion (dark linen). The linen is drawn by the app, not copied from Apple.
-- **A proper entrance.** Icons zoom in from the corners as Launchpad's did. In the Liquid Glass theme, glass slides in with them. With Reduce Motion on, it just appears.
+- **A proper entrance.** Icons zoom in from the corners as Launchpad's did. In the Liquid Glass theme, a sheet of glass zooms in with them and closes over the center. With Reduce Motion on, it just appears.
 - **Icon styles.** Default, Dark, Clear and Tinted, with your own tint color. Icons are drawn by macOS from the artwork each app ships.
 - **Search.** Start typing. Initials (`fcp`) and partial words work too.
 - **Hidden apps.** Right-click an app and choose Hide, or hold down on it and click its badge. Bring it back in Settings.

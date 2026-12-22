@@ -55,6 +55,9 @@ struct LauncherView: View {
                         .contentShape(Rectangle())
                         .onTapGesture { backgroundTapped() }
                         .accessibilityHidden(true)
+                    if store.opening != .done, store.preferences.theme.look == .glass {
+                        OpeningGlass(size: proxy.size, progress: store.opening == .waiting ? 0 : 1).transition(.opacity)
+                    }
                     if store.isSearching {
                         SearchResults(store: store, metrics: metrics).transition(.opacity)
                     } else {
@@ -76,7 +79,6 @@ struct LauncherView: View {
                 }
                 .simultaneousGesture(dragGesture(metrics))
 
-                if store.opening != .done, store.preferences.theme.look == .glass { OpeningGlass(size: proxy.size, opening: store.opening) }
                 if store.openFolderID == nil { chrome(metrics) }
                 if store.isCustomizing {
                     CustomizePanel(store: store)
