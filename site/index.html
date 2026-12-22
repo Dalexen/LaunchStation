@@ -2,12 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>LaunchStation for Mac</title>
+<title>LaunchStation: a free Launchpad replacement for macOS Tahoe</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="A free, open-source Launchpad replacement for macOS 26 and later, with folders, a four-finger gesture and iOS icon styles.">
-<meta property="og:title" content="LaunchStation for Mac">
-<meta property="og:description" content="Launchpad is back, with dark, clear and tinted icons.">
-<meta property="og:image" content="https://launchstation-app.pages.dev/shots/light.jpg">
+<meta name="description" content="Get Launchpad back on macOS Tahoe. LaunchStation is a free, open-source app launcher with pages, folders, a four-finger swipe, hidden apps and tinted icons.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="author" content="Noah Williams">
+<link rel="canonical" href="https://launchstation.noahwilliams.cc/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="LaunchStation">
+<meta property="og:url" content="https://launchstation.noahwilliams.cc/">
+<meta property="og:title" content="LaunchStation: a free Launchpad replacement for macOS Tahoe">
+<meta property="og:description" content="Get Launchpad back on macOS Tahoe. LaunchStation is a free, open-source app launcher with pages, folders, a four-finger swipe, hidden apps and tinted icons.">
+<meta property="og:image" content="https://launchstation.noahwilliams.cc/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="LaunchStation showing a grid of Mac apps">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ff5a36">
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "LaunchStation", "url": "https://launchstation.noahwilliams.cc/", "description": "Get Launchpad back on macOS Tahoe. LaunchStation is a free, open-source app launcher with pages, folders, a four-finger swipe, hidden apps and tinted icons.", "applicationCategory": "UtilitiesApplication", "operatingSystem": "macOS 26 or later", "image": "https://launchstation.noahwilliams.cc/icon.png", "screenshot": "https://launchstation.noahwilliams.cc/shots/light.jpg", "downloadUrl": "https://github.com/Dalexen/LaunchStation/releases/latest", "license": "https://opensource.org/license/mit", "sameAs": "https://github.com/Dalexen/LaunchStation", "author": {"@type": "Person", "name": "Noah Williams"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I get Launchpad back on macOS Tahoe?", "acceptedAnswer": {"@type": "Answer", "text": "macOS 26 Tahoe replaced Launchpad with the Apps app, and there’s no setting to bring it back. LaunchStation does the same job as a separate app: a full-screen grid with pages and folders, opened with a trackpad gesture or a keyboard shortcut."}}, {"@type": "Question", "name": "Is it free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It’s open source under the MIT license, with no account, ads or in-app purchases. The code is a public repository on GitHub."}}, {"@type": "Question", "name": "Which Macs does it run on?", "acceptedAnswer": {"@type": "Answer", "text": "Any Mac with macOS 26 Tahoe or later. The download includes both Apple silicon and Intel."}}, {"@type": "Question", "name": "Can it hide apps I don’t want to see?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Right-click an app and choose Hide. It stays installed, and you can bring it back in Settings."}}, {"@type": "Question", "name": "Does it send any data?", "acceptedAnswer": {"@type": "Answer", "text": "No. It makes no network connections, and your layout stays on your Mac."}}]}]</script>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon.png">
 <link rel="preload" as="image" href="shots/light.jpg">
 <style>
@@ -29,7 +42,7 @@ nav a{text-decoration:none;padding:10px 0}nav a:hover{text-decoration:underline}
 .top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px 56px;align-items:end}
 .top p{font-size:19px;margin-bottom:22px}
 .btn{display:inline-flex;align-items:center;min-height:50px;padding:0 26px;border-radius:25px;background:var(--plum);color:#fff;font-weight:650;text-decoration:none}
-.btn:hover{background:#4a164b}.note{font-size:14px!important;margin:12px 0 0!important}
+.btn:hover{background:#4a164b}.line{background:none;color:var(--plum);box-shadow:inset 0 0 0 2px var(--plum)}.line:hover{color:#fff}.top .btn{margin:0 6px 8px 0}.note{font-size:14px!important;margin:12px 0 0!important}
 :focus-visible{outline:3px solid #fff;outline-offset:3px}
 .show{margin-top:clamp(28px,4vw,52px);border:0;padding:0}
 .styles{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
@@ -60,8 +73,8 @@ footer div{display:flex;flex-wrap:wrap;gap:12px 28px}footer span{margin-right:au
   <div class="top">
     <h1>Launchpad is back, and it matches your icons</h1>
     <div>
-      <p>A full-screen home for your Mac’s apps, with pages, folders and the icon styles from iPhone.</p>
-      <a class="btn" href="https://github.com/Dalexen/LaunchStation/releases/latest">Download for Mac</a>
+      <p>A full-screen home for your Mac’s apps, with pages, folders and the icon styles from iPhone. It’s a Launchpad replacement for macOS Tahoe.</p>
+      <a class="btn" href="https://github.com/Dalexen/LaunchStation/releases/latest">Download for Mac</a> <a class="btn line" href="https://github.com/Dalexen/LaunchStation">View on GitHub</a>
       <p class="note">Free and open source. macOS 26 or later.</p>
     </div>
   </div>
@@ -101,8 +114,19 @@ footer div{display:flex;flex-wrap:wrap;gap:12px 28px}footer span{margin-right:au
     <li><h3>Open at login</h3><p>Turn this on in LaunchStation’s settings, so the gesture is ready after a restart.</p></li>
   </ol>
 </div></section>
+
+<section class="band white"><div class="in">
+  <h2>Questions</h2>
+  <div class="list">
+    <div><h3>How do I get Launchpad back on macOS Tahoe?</h3><p>macOS 26 Tahoe replaced Launchpad with the Apps app, and there’s no setting to bring it back. LaunchStation does the same job as a separate app: a full-screen grid with pages and folders, opened with a trackpad gesture or a keyboard shortcut.</p></div>
+    <div><h3>Is it free?</h3><p>Yes. It’s open source under the MIT license, with no account, ads or in-app purchases. The code is a <a href="https://github.com/Dalexen/LaunchStation">public repository on GitHub</a>.</p></div>
+    <div><h3>Which Macs does it run on?</h3><p>Any Mac with macOS 26 Tahoe or later. The download includes both Apple silicon and Intel.</p></div>
+    <div><h3>Can it hide apps I don’t want to see?</h3><p>Yes. Right-click an app and choose Hide. It stays installed, and you can bring it back in Settings.</p></div>
+    <div><h3>Does it send any data?</h3><p>No. It makes no network connections, and your layout stays on your Mac.</p></div>
+  </div>
+</div></section>
 </main>
-<footer><div class="in"><span>LaunchStation is MIT licensed and not affiliated with Apple.</span><a href="https://github.com/Dalexen/LaunchStation">Source code</a><a href="https://github.com/Dalexen/LaunchStation/issues">Report a problem</a></div></footer>
+<footer><div class="in"><span>© 2026–2027 Noah Williams. MIT licensed. Not affiliated with Apple.</span><a href="https://github.com/Dalexen/LaunchStation">GitHub repository</a><a href="https://github.com/Dalexen/LaunchStation/issues">Report a problem</a></div></footer>
 <script>{
 const styles=[['light','Default'],['dark','Dark'],['clear','Clear'],['tinted','Tinted']];
 const box=document.querySelector('.styles'),frame=document.querySelector('.frame');

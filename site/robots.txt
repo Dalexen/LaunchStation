@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://launchstation.noahwilliams.cc/sitemap.xml
