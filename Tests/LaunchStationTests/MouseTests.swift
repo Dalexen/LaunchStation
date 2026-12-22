@@ -1,0 +1,129 @@
+import AppKit
+import LaunchStationCore
+import SwiftUI
+import Testing
+@testable import LaunchStation
+
+/// Sends real mouse events to the real launcher view, in a window placed off screen.
+@MainActor @Suite(.serialized) final class MouseTests {
+    let store: Store
+    let window: NSWindow
+    let size = CGSize(width: 1120, height: 740)
+    var opened: [String] = []
+
+    init() async {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        store = Store(directory: FileManager.default.temporaryDirectory.appending(path: "LaunchStationTests-" + UUID().uuidString))
+        store.preferences.grid = GridSize(columns: 4, rows: 3)
+        store.update(installed: "abcdefghijklmnop".map { AppRecord(id: String($0), name: String($0)) })
+        window = NSWindow(contentRect: CGRect(x: -6000, y: -6000, width: size.width, height: size.height), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: LauncherView(store: store))
+        window.setFrame(CGRect(origin: CGPoint(x: -6000, y: -6000), size: size), display: true)
+        window.orderFrontRegardless()
+        store.isShown = true
+        store.open = { [weak self] in self?.opened.append($0) }
+        // The first draw in a process can take seconds on a busy Mac, and clicks before it are lost.
+        window.contentView?.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        await IconProvider.shared.image(IconRequest(path: "/System/Applications/Notes.app", stamp: 0, look: store.look, pixels: 64)).map { _ in }
+        await pause(0.5)
+    }
+
+    deinit { MainActor.assumeIsolated { window.close() } }
+
+    private func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+    private func until(_ condition: () -> Bool) async { for _ in 0..<100 where !condition() { await pause(0.05) } }
+    private var metrics: LauncherMetrics { LauncherMetrics(size: size, preferences: store.preferences) }
+    private func slot(_ index: Int) -> CGPoint { metrics.grid.center(index) }
+
+    private func send(_ type: NSEvent.EventType, _ point: CGPoint) {
+        // Window coordinates run from the bottom.
+        let location = CGPoint(x: point.x, y: size.height - point.y)
+        window.sendEvent(NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)!)
+    }
+    private func click(_ point: CGPoint) async {
+        send(.leftMouseDown, point); await pause(0.05); send(.leftMouseUp, point); await pause(0.25)
+    }
+    private func drag(_ from: CGPoint, _ to: CGPoint, hold: () -> Bool = { true }) async {
+        send(.leftMouseDown, from); await pause(0.03)
+        for step in 1...6 {
+            let t = CGFloat(step) / 6
+            send(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t))
+            await pause(0.015)
+        }
+        await until(hold)
+        send(.leftMouseUp, to); await pause(0.25)
+    }
+
+    @Test func clickOpensApp() async {
+        await click(slot(1))
+        await until { !self.opened.isEmpty }
+        #expect(opened == ["b"])
+    }
+
+    @Test func dragMovesWithoutOpening() async {
+        await drag(slot(0), slot(2))
+        #expect(store.layout.pages[0].prefix(3).map(\.id) == ["app:b", "app:c", "app:a"])
+        #expect(opened.isEmpty)
+        await click(slot(0))
+        #expect(opened == ["b"], "clicking works after a drag")
+    }
+
+    @Test func folderFromStartToFinish() async throws {
+        await drag(slot(0), slot(2)) { self.store.dropTarget != nil }
+        let folder = try #require(store.openFolder)
+        #expect(folder.apps == ["c", "a"])
+        await pause(0.4)
+        await click(metrics.folder(count: 2).grid.center(1))
+        #expect(opened == ["a"], "apps open from inside a folder")
+
+        await click(CGPoint(x: 20, y: 720))
+        #expect(store.openFolderID == nil, "clicking outside closes the folder")
+        await pause(0.3)
+        await click(slot(1))
+        #expect(store.openFolderID == folder.id, "clicking a folder opens it")
+
+        await pause(0.4)
+        await drag(metrics.folder(count: 2).grid.center(0), CGPoint(x: slot(8).x, y: slot(8).y)) { self.store.drag?.folderID == nil && self.store.drag != nil }
+        #expect(store.openFolderID == nil)
+        #expect(!store.layout.pages.joined().contains { $0.isFolder })
+        #expect(Set(store.layout.placedApps).count == 16)
+    }
+
+    @Test func longPressEditsAndDoesNotOpen() async {
+        send(.leftMouseDown, slot(0))
+        await until { store.isEditing }
+        send(.leftMouseUp, slot(0))
+        await pause(0.2)
+        #expect(store.isEditing)
+        await click(slot(1))
+        #expect(opened.isEmpty, "apps don't open while editing")
+        let badge = CGPoint(x: slot(0).x - metrics.icon * 0.38, y: slot(0).y - metrics.icon * 0.5 + 4)
+        await click(badge)
+        #expect(store.layout.hidden == ["a"])
+    }
+
+    @Test func draggingEmptySpaceTurnsThePage() async {
+        store.page = 1
+        await pause(0.5)
+        await drag(CGPoint(x: slot(9).x, y: slot(9).y), CGPoint(x: slot(9).x + 700, y: slot(9).y))
+        #expect(store.page == 0)
+    }
+
+    @Test func customizePanelBlocksTheGrid() async {
+        store.isCustomizing = true
+        await pause(0.4)
+        await click(slot(1))
+        #expect(opened.isEmpty)
+        #expect(!store.isCustomizing, "clicking outside closes the panel")
+    }
+
+    @Test func searchResultsOpen() async {
+        store.query = "d"
+        await pause(0.4)
+        await click(slot(0))
+        #expect(opened == ["d"])
+    }
+}

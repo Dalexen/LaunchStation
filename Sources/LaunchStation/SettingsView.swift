@@ -1,0 +1,198 @@
+import AppKit
+import LaunchStationCore
+import ServiceManagement
+import SwiftUI
+
+struct SettingsView: View {
+    @Bindable var store: Store
+    let hotkeys: HotkeyCenter
+
+    var body: some View {
+        TabView {
+            Tab("General", systemImage: "gearshape") { GeneralSettings(store: store, hotkeys: hotkeys) }
+            Tab("Icons", systemImage: "paintbrush") {
+                Form { ThemeControls(store: store) }.formStyle(.grouped)
+            }
+            Tab("Gesture", systemImage: "hand.draw") { GestureSettings(store: store) }
+            Tab("Hidden Apps", systemImage: "eye.slash") { HiddenSettings(store: store) }
+            Tab("Layout", systemImage: "square.grid.3x3") { LayoutSettings(store: store) }
+        }
+        .padding(.top, 10)
+        .frame(width: 580, height: 480)
+    }
+}
+
+private struct GeneralSettings: View {
+    @Bindable var store: Store
+    let hotkeys: HotkeyCenter
+    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginError: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Open at login", isOn: Binding(get: { opensAtLogin }, set: setLogin))
+                if let loginError { Text(loginError).foregroundStyle(.red).font(.callout) }
+            } footer: {
+                Text("LaunchStation has to be running for the gesture and shortcut to work.")
+            }
+            Section("Keyboard shortcut") {
+                LabeledContent("Open LaunchStation") { HotkeyRecorder(store: store, hotkeys: hotkeys) }
+            }
+            Section {
+                Toggle("Open in a window", isOn: $store.preferences.windowed).disabled(Options.current.windowed)
+            } footer: {
+                Text(Options.current.windowed ? "This copy was started with --windowed, so it always opens in a window." : "Uses an ordinary window instead of the whole screen.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func setLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            loginError = nil
+        } catch { loginError = error.localizedDescription }
+        opensAtLogin = SMAppService.mainApp.status == .enabled
+    }
+}
+
+private struct HotkeyRecorder: View {
+    @Bindable var store: Store
+    let hotkeys: HotkeyCenter
+    @State private var monitor: Any?
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            HStack {
+                Button(monitor != nil ? "Type a shortcut…" : store.preferences.hotkey?.label ?? "Record Shortcut") {
+                    monitor == nil ? start() : stop()
+                }
+                if store.preferences.hotkey != nil, monitor == nil {
+                    Button { store.preferences.hotkey = nil } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Remove shortcut")
+                }
+            }
+            if let problem { Text(problem).font(.callout).foregroundStyle(.red) }
+        }
+        .onDisappear(perform: stop)
+    }
+
+    private func start() {
+        problem = nil
+        // Otherwise pressing the current shortcut opens the launcher instead of being recorded.
+        hotkeys.register(nil)
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if event.keyCode == 53 { stop(); return nil }
+            guard let hotkey = HotkeyCenter.hotkey(from: event) else {
+                problem = "Include ⌘, ⌥ or ⌃."
+                return nil
+            }
+            if hotkeys.register(hotkey) {
+                store.preferences.hotkey = hotkey
+                problem = nil
+            } else {
+                problem = "\(hotkey.label) is already in use."
+            }
+            stop()
+            return nil
+        }
+    }
+
+    private func stop() {
+        guard let monitor else { return }
+        NSEvent.removeMonitor(monitor)
+        self.monitor = nil
+        hotkeys.register(store.preferences.hotkey)
+    }
+}
+
+private struct GestureSettings: View {
+    @Bindable var store: Store
+    private static let names: [TrackpadGesture: String] = [
+        .swipeDown: "Swipe down", .swipeUp: "Swipe up", .swipeLeft: "Swipe left", .swipeRight: "Swipe right", .pinchIn: "Pinch in", .pinchOut: "Spread",
+    ]
+
+    var body: some View {
+        let gesture = store.preferences.gesture
+        Form {
+            Section {
+                Toggle("Open with four fingers", isOn: $store.preferences.gestureEnabled)
+                Picker("Gesture", selection: $store.preferences.gesture) {
+                    ForEach(TrackpadGesture.allCases, id: \.self) { Text(Self.names[$0]!).tag($0) }
+                }
+                .disabled(!store.preferences.gestureEnabled)
+            } footer: {
+                Text("\(Self.names[gesture.opposite]!) with four fingers closes it.")
+            }
+            if store.preferences.gestureEnabled, let conflict = GestureCenter.conflict(for: gesture) {
+                Section {
+                    Label("macOS also uses this gesture for \(conflict), so both will happen. Switch that gesture to three fingers, or turn it off, in Trackpad settings.", systemImage: "exclamationmark.triangle")
+                    Button("Open Trackpad Settings…") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Trackpad-Settings.extension")!)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct HiddenSettings: View {
+    @Bindable var store: Store
+
+    var body: some View {
+        Form {
+            Section { Toggle("Include hidden apps in search", isOn: $store.preferences.searchHidden) }
+            Section {
+                if store.layout.hidden.isEmpty {
+                    Text("No hidden apps. To hide one, right-click it in LaunchStation and choose Hide.").foregroundStyle(.secondary)
+                }
+                ForEach(store.layout.hidden, id: \.self) { id in
+                    HStack {
+                        AppIcon(store: store, id: id, size: 28)
+                        Text(store.name(id))
+                        Spacer()
+                        Button("Unhide") { store.unhide(id) }
+                    }
+                }
+            } header: {
+                HStack {
+                    Text("Hidden apps")
+                    Spacer()
+                    if store.layout.hidden.count > 1 { Button("Unhide All") { store.unhideAll() }.font(.callout) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct LayoutSettings: View {
+    @Bindable var store: Store
+
+    var body: some View {
+        Form {
+            Section("Grid") {
+                Stepper("Columns: \(store.preferences.grid.columns)", value: $store.preferences.grid.columns, in: GridSize.columnRange)
+                Stepper("Rows: \(store.preferences.grid.rows)", value: $store.preferences.grid.rows, in: GridSize.rowRange)
+            }
+            Section {
+                HStack {
+                    Button("Export Layout…") { store.exportLayout() }
+                    Button("Import Layout…") { store.importLayout() }
+                }
+            } header: { Text("Backup") } footer: {
+                Text("A layout file holds your pages, folders, hidden apps, grid size and icon style.")
+            }
+            Section {
+                HStack {
+                    Button("Sort by Name") { store.sortByName() }
+                    Button("Reset Layout…", role: .destructive) { store.confirmReset() }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}

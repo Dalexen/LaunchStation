@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LaunchStation for Mac</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A free, open-source Launchpad replacement for macOS 26 and later, with folders, a four-finger gesture and iOS icon styles.">
+<meta property="og:title" content="LaunchStation for Mac">
+<meta property="og:description" content="Launchpad is back, with dark, clear and tinted icons.">
+<meta property="og:image" content="https://launchstation-app.pages.dev/shots/light.jpg">
+<link rel="icon" href="icon.png">
+<link rel="preload" as="image" href="shots/light.jpg">
+<style>
+:root{color-scheme:light;--hot:#ff5a36;--plum:#2f0b30;--peach:#ffd9c7;--white:#fff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--hot);color:var(--plum);font:17px/1.55 "SF Pro Text",-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"SF Pro Rounded",ui-rounded,"Nunito",-apple-system,sans-serif;line-height:1.05;margin:0;text-wrap:balance;letter-spacing:-.02em}
+h1{font-size:clamp(36px,5.6vw,68px);font-weight:800}
+h2{font-size:clamp(30px,4vw,48px);font-weight:800}
+h3{font-size:22px;font-weight:700;letter-spacing:-.01em}
+p{margin:0}a{color:inherit}img,svg{display:block;max-width:100%}
+.band{padding:clamp(48px,7vw,104px) max(5vw,20px)}
+.in{max-width:1180px;margin:auto}
+nav{display:flex;align-items:center;gap:24px;padding:18px max(5vw,20px);font-weight:600}
+nav b{display:flex;align-items:center;gap:10px;margin-right:auto;font-size:18px}nav img{width:36px;height:36px}
+nav a{text-decoration:none;padding:10px 0}nav a:hover{text-decoration:underline}
+.hero{padding-top:clamp(20px,3vw,48px);padding-bottom:0}
+.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px 56px;align-items:end}
+.top p{font-size:19px;margin-bottom:22px}
+.btn{display:inline-flex;align-items:center;min-height:50px;padding:0 26px;border-radius:25px;background:var(--plum);color:#fff;font-weight:650;text-decoration:none}
+.btn:hover{background:#4a164b}.note{font-size:14px!important;margin:12px 0 0!important}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.show{margin-top:clamp(28px,4vw,52px);border:0;padding:0}
+.styles{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.styles label{cursor:pointer;min-height:44px;padding:0 20px;border-radius:22px;display:flex;align-items:center;font-weight:600;border:2px solid var(--plum)}
+.styles input{position:absolute;opacity:0}
+.styles label:has(:checked){background:var(--plum);color:#fff}.styles label:has(:focus-visible){outline:3px solid #fff;outline-offset:2px}
+.frame{position:relative;aspect-ratio:1120/716;border-radius:clamp(10px,1.6vw,22px) clamp(10px,1.6vw,22px) 0 0;overflow:hidden;background:var(--plum)}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;opacity:0;transition:opacity .35s}.frame img.on{opacity:1}
+.plum{background:var(--plum);color:#fff}.white{background:#fff}.peach{background:var(--peach)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px 72px;align-items:center}
+.two p{margin-top:18px;max-width:46ch}
+.list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 72px;margin-top:48px}
+.list p{margin-top:8px;max-width:48ch}
+ol{margin:32px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 48px}
+ol p{margin-top:8px}
+footer{padding:36px max(5vw,20px);background:var(--plum);color:#fff;font-size:15px}
+footer div{display:flex;flex-wrap:wrap;gap:12px 28px}footer span{margin-right:auto}
+.hand{animation:swipe 2.8s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes swipe{0%,12%{transform:translateY(-52px);opacity:0}25%{opacity:1}60%{transform:translateY(62px);opacity:1}78%,100%{transform:translateY(74px);opacity:0}}
+@media(max-width:760px){.top,.two,.list,ol{grid-template-columns:minmax(0,1fr)}nav{gap:16px}}
+@media(prefers-reduced-motion:reduce){.hand{animation:none}.frame img{transition:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav><b><img src="icon.png" alt="" width="36" height="36">LaunchStation</b><a href="#install">Install</a><a href="https://github.com/Dalexen/LaunchStation">GitHub</a></nav>
+<main>
+<header class="band hero"><div class="in">
+  <div class="top">
+    <h1>Launchpad is back, and it matches your icons</h1>
+    <div>
+      <p>A full-screen home for your Mac’s apps, with pages, folders and the icon styles from iPhone.</p>
+      <a class="btn" href="https://github.com/Dalexen/LaunchStation/releases/latest">Download for Mac</a>
+      <p class="note">Free and open source. macOS 26 or later.</p>
+    </div>
+  </div>
+  <fieldset class="show">
+    <div class="styles" role="radiogroup" aria-label="Icon style"></div>
+    <div class="frame"><img class="on" src="shots/light.jpg" alt="LaunchStation showing a grid of Mac apps with default icons"></div>
+  </fieldset>
+</div></header>
+
+<section class="band plum"><div class="in two">
+  <svg viewBox="0 0 560 400" role="img" aria-label="Four fingers swiping down on a trackpad">
+    <rect x="10" y="20" width="540" height="360" rx="34" fill="#4a164b"/><rect x="10" y="20" width="540" height="360" rx="34" fill="none" stroke="#7a3a7b" stroke-width="2"/>
+    <g class="hand"><g fill="#ff5a36"><ellipse cx="160" cy="196" rx="27" ry="32"/><ellipse cx="238" cy="160" rx="28" ry="33"/><ellipse cx="318" cy="164" rx="28" ry="33"/><ellipse cx="396" cy="204" rx="25" ry="30"/></g></g>
+  </svg>
+  <div><h2>Four fingers down, there it is</h2>
+  <p>Swipe down with four fingers to open LaunchStation from any app, and up to put it away. Prefer a pinch, or a different direction? Choose one in Settings, which also tells you if macOS already uses it.</p>
+  <p>No trackpad handy? Press ⌥⌘L, or pick your own shortcut.</p></div>
+</div></section>
+
+<section class="band white"><div class="in">
+  <div class="two">
+    <h2>Type two letters, press Return</h2><p>Search starts the moment you type. It knows initials, so “qp” finds QuickTime Player, and words from the middle of a name.</p>
+  </div>
+  <div class="list">
+    <div><h3>Folders</h3><p>Drop one app on another. Drag an app out to take it back, or ungroup the lot from the right-click menu.</p></div>
+    <div><h3>Hidden apps</h3><p>Uninstallers, helpers, things you can’t delete: hide them. They stay installed, and Settings brings them back to the same spot.</p></div>
+    <div><h3>Layouts you can keep</h3><p>Export your pages, folders, hidden apps and icon style to one file. Import it on another Mac and apps are matched up even if they live in a different place.</p></div>
+    <div><h3>Nothing moves by itself</h3><p>When an app updates, it goes back exactly where you put it. New apps join at the end.</p></div>
+  </div>
+</div></section>
+
+<section class="band peach" id="install"><div class="in">
+  <h2>Install it</h2>
+  <ol>
+    <li><h3>Download and move</h3><p>Get the zip from <a href="https://github.com/Dalexen/LaunchStation/releases/latest">GitHub</a>, open it, and drag LaunchStation to Applications.</p></li>
+    <li><h3>Allow it once</h3><p>The app isn’t notarized by Apple, so macOS blocks it the first time. In System Settings, go to Privacy &amp; Security and click Open Anyway.</p></li>
+    <li><h3>Open at login</h3><p>Turn this on in LaunchStation’s settings, so the gesture is ready after a restart.</p></li>
+  </ol>
+</div></section>
+</main>
+<footer><div class="in"><span>LaunchStation is MIT licensed and not affiliated with Apple.</span><a href="https://github.com/Dalexen/LaunchStation">Source code</a><a href="https://github.com/Dalexen/LaunchStation/issues">Report a problem</a></div></footer>
+<script>{
+const styles=[['light','Default'],['dark','Dark'],['clear','Clear'],['tinted','Tinted']];
+const box=document.querySelector('.styles'),frame=document.querySelector('.frame');
+box.innerHTML=styles.map(([id,name],i)=>`<label><input type="radio" name="style" id="s-${id}" value="${id}"${i?'':' checked'}>${name}</label>`).join('');
+const shots={light:frame.querySelector('img')};
+addEventListener('load',()=>{for(const [id,name] of styles.slice(1)){const m=new Image();m.src=`shots/${id}.jpg`;m.alt=`LaunchStation showing the same apps with ${name.toLowerCase()} icons`;shots[id]=m;m.setAttribute('aria-hidden','true');frame.append(m)}});
+box.addEventListener('change',e=>{for(const id in shots){const on=id===e.target.value;shots[id].classList.toggle('on',on);shots[id].toggleAttribute('aria-hidden',!on);if(!on)shots[id].setAttribute('aria-hidden','true')}});
+}</script>
+</body>
+</html>
