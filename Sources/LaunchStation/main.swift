@@ -8,6 +8,8 @@ import SwiftUI
     private lazy var launcher = LauncherController(store: store)
     private let hotkeys = HotkeyCenter()
     private var gestures: GestureCenter?
+    private let switches = GestureSwitches()
+    private var quitSignal: DispatchSourceSignal?
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var appearanceObserver: NSKeyValueObservation?
@@ -37,6 +39,14 @@ import SwiftUI
         store.onPreferencesChanged = { [weak self] in self?.apply($0) }
         hotkeys.action = { [weak self] in self?.launcher.toggle() }
         gestures = GestureCenter { [weak self] in self?.recognized($0) }
+        gestures?.onHand = { [store] in store.clicks.hand(isDown: $0, at: store.now) }
+        launcher.onFullScreen = { [switches] in switches.isLauncherOpen = $0 }
+        // So macOS's gestures come back even when something else ends the app.
+        signal(SIGTERM, SIG_IGN)
+        let quit = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        quit.setEventHandler { NSApp.terminate(nil) }
+        quit.resume()
+        quitSignal = quit
         lastHotkey = store.preferences.hotkey
         hotkeys.register(lastHotkey)
         apply(store.preferences)
@@ -66,6 +76,8 @@ import SwiftUI
     /// Puts changed settings into effect.
     private func apply(_ preferences: Preferences) {
         gestures?.isEnabled = preferences.gestureEnabled
+        // A test copy leaves macOS's settings alone.
+        if !Options.current.windowed { switches.use(preferences.gestureEnabled ? preferences.gesture : nil) }
         if preferences.hotkey != lastHotkey {
             lastHotkey = preferences.hotkey
             hotkeys.register(preferences.hotkey)
@@ -88,7 +100,10 @@ import SwiftUI
         return false
     }
 
-    func applicationWillTerminate(_ notification: Notification) { store.saveNow() }
+    func applicationWillTerminate(_ notification: Notification) {
+        store.saveNow()
+        if !Options.current.windowed { switches.restore() }
+    }
 
     @objc private func openLauncher() { launcher.show() }
 

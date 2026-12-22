@@ -32,21 +32,24 @@ import Testing
 
     deinit { MainActor.assumeIsolated { window.close() } }
 
-    private func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
-    private func until(_ condition: () -> Bool) async { for _ in 0..<100 where !condition() { await pause(0.05) } }
-    private var metrics: LauncherMetrics { LauncherMetrics(size: size, preferences: store.preferences) }
-    private func slot(_ index: Int) -> CGPoint { metrics.grid.center(index) }
+    func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+    func until(_ condition: () -> Bool) async { for _ in 0..<100 where !condition() { await pause(0.05) } }
+    var metrics: LauncherMetrics { LauncherMetrics(size: size, preferences: store.preferences) }
+    func slot(_ index: Int) -> CGPoint { metrics.grid.center(index) }
 
-    private func send(_ type: NSEvent.EventType, _ point: CGPoint) {
+    func send(_ type: NSEvent.EventType, _ point: CGPoint) {
         // Window coordinates run from the bottom.
         let location = CGPoint(x: point.x, y: size.height - point.y)
-        window.sendEvent(NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)!)
+        let event = NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)!
+        // The launcher sees clicks before its buttons do.
+        store.noteMouse(event)
+        window.sendEvent(event)
     }
-    private func click(_ point: CGPoint) async {
+    func click(_ point: CGPoint) async {
         send(.leftMouseDown, point); await pause(0.05); send(.leftMouseUp, point); await pause(0.25)
     }
-    private func drag(_ from: CGPoint, _ to: CGPoint, hold: () -> Bool = { true }) async {
+    func drag(_ from: CGPoint, _ to: CGPoint, hold: () -> Bool = { true }) async {
         send(.leftMouseDown, from); await pause(0.03)
         for step in 1...6 {
             let t = CGFloat(step) / 6
@@ -147,6 +150,65 @@ import Testing
         await click(slot(1))
         #expect(opened.isEmpty)
         #expect(!store.isCustomizing, "clicking outside closes the panel")
+    }
+
+    @Test func clickingEmptySpaceClosesTheLauncher() async {
+        var closed = 0
+        store.backgroundClicked = { closed += 1 }
+        let between = CGPoint(x: (slot(0).x + slot(1).x) / 2, y: slot(0).y)
+        for point in [between, CGPoint(x: 12, y: 300), CGPoint(x: 560, y: 715), CGPoint(x: 300, y: 30)] {
+            closed = 0
+            await click(point)
+            #expect(closed == 1, "\(point)")
+        }
+        store.query = "d"
+        await pause(0.4)
+        closed = 0
+        await click(between)
+        #expect(closed == 1, "beside a search result")
+        store.query = ""
+        store.isEditing = true
+        await pause(0.4)
+        closed = 0
+        await click(between)
+        #expect(closed == 0 && !store.isEditing, "the first click only ends editing")
+        #expect(opened.isEmpty)
+    }
+
+    @Test func aClickOnlyOpensTheAppThatWasUnderIt() async {
+        store.turnPage(1)
+        await pause(0.06)
+        await click(slot(0))
+        #expect(opened.isEmpty, "the page is still sliding")
+        await pause(0.6)
+        await click(slot(0))
+        #expect(opened == ["m"])
+
+        opened = []
+        store.isShown = false
+        await click(slot(1))
+        #expect(opened.isEmpty, "the launcher is closing")
+        store.isShown = true
+        await pause(0.05)
+        await click(slot(1))
+        #expect(opened.isEmpty, "icons are still zooming in")
+        await pause(0.4)
+        store.clicks.hand(isDown: true, at: store.now)
+        await click(slot(1))
+        #expect(opened.isEmpty, "four fingers are on the trackpad")
+        store.clicks.hand(isDown: false, at: store.now)
+        await pause(0.45)
+        await click(slot(1))
+        #expect(opened == ["n"])
+    }
+
+    @Test func pressingOneAppAndLettingGoElsewhereOpensNothing() async {
+        store.query = "a"
+        await pause(0.4)
+        send(.leftMouseDown, slot(0)); await pause(0.03)
+        send(.leftMouseDragged, CGPoint(x: slot(0).x + 25, y: slot(0).y)); await pause(0.03)
+        send(.leftMouseUp, CGPoint(x: slot(0).x + 25, y: slot(0).y)); await pause(0.25)
+        #expect(opened.isEmpty)
     }
 
     @Test func searchResultsOpen() async {

@@ -21,6 +21,8 @@ private final class LauncherPanel: NSPanel {
     private var lastWheelTurn = Date.distantPast
     private var swiping = false
     private let gestureBlocker = SystemGestureBlocker()
+    /// Called as the full-screen launcher opens and closes.
+    var onFullScreen: (Bool) -> Void = { _ in }
     private weak var blur: NSView?
 
     init(store: Store) {
@@ -37,7 +39,14 @@ private final class LauncherPanel: NSPanel {
     private func prewarm() {
         guard !isWindowed, !store.isShown, let screen = NSScreen.main else { return }
         prewarming?.cancel()
-        prewarming = Task { await store.prewarmIcons(for: screen.frame.size, scale: screen.backingScaleFactor) }
+        prewarming = Task {
+            await store.prewarmIcons(for: screen.frame.size, scale: screen.backingScaleFactor)
+            guard !Task.isCancelled, !store.isShown, !isWindowed else { return }
+            // Building the window is the slowest part of opening, so it's done before anyone is waiting.
+            if window == nil { makeWindow() }
+            window?.setFrame(screen.frame, display: false)
+            window?.contentView?.layoutSubtreeIfNeeded()
+        }
     }
 
     /// `--windowed` always wins, so a test run can't cover the screen.
@@ -61,6 +70,7 @@ private final class LauncherPanel: NSPanel {
             window.makeKeyAndOrderFront(nil)
             NSAnimationContext.runAnimationGroup { $0.duration = 0.45; blur?.animator().alphaValue = 1 }
             gestureBlocker.isBlocking = true
+            onFullScreen(true)
         } else {
             window.makeKeyAndOrderFront(nil)
         }
@@ -76,6 +86,7 @@ private final class LauncherPanel: NSPanel {
         store.saveNow()
         removeMonitor()
         gestureBlocker.isBlocking = false
+        if windowIsFullScreen { onFullScreen(false) }
         guard let window else { return }
         guard windowIsFullScreen else { window.orderOut(nil); return }
         NSAnimationContext.runAnimationGroup {
@@ -86,17 +97,8 @@ private final class LauncherPanel: NSPanel {
                 // It may have been opened again while fading out.
                 guard let self, !self.store.isShown else { return }
                 window.orderOut(nil)
-                self.offerGestureBlocking()
             }
         }
-    }
-
-    /// Asks once, after the launcher has been used and is out of the way of macOS's dialog.
-    private func offerGestureBlocking() {
-        let key = "askedForAccessibility"
-        guard !SystemGestureBlocker.isAllowed, !UserDefaults.standard.bool(forKey: key) else { return }
-        UserDefaults.standard.set(true, forKey: key)
-        SystemGestureBlocker.requestPermission()
     }
 
     /// Opening an app closes the full-screen launcher. In window mode there's nothing to get out of the way of.
@@ -185,8 +187,12 @@ private final class LauncherPanel: NSPanel {
     /// Sees keys and scrolling before the search field does. Only installed while the launcher is open.
     private func installMonitor() {
         guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel]) { [weak self] event in
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel, .leftMouseDown, .leftMouseUp]) { [weak self] event in
             guard let self, let window = self.window else { return event }
+            if event.type == .leftMouseDown || event.type == .leftMouseUp {
+                if event.window === window { self.store.noteMouse(event) }
+                return event
+            }
             // Keys sent by assistive or automation software may not name a window.
             guard event.window === window || (event.window == nil && event.type == .keyDown && window.isKeyWindow) else { return event }
             return (event.type == .keyDown ? self.key(event) : self.scroll(event)) ? nil : event
@@ -219,6 +225,8 @@ private final class LauncherPanel: NSPanel {
             stepBackOrHide()
         case 36, 76: // Return, Enter
             guard store.selection != nil else { return false }
+            // Holding Return down opens one app, not whatever comes next.
+            if event.isARepeat { return true }
             store.activateSelection()
         case 123: command ? store.turnPage(-1) : store.moveSelection(.left, folderColumns: columns)
         case 124: command ? store.turnPage(1) : store.moveSelection(.right, folderColumns: columns)

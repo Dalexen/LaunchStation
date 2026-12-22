@@ -42,7 +42,6 @@ struct LauncherMetrics: Equatable {
 /// The whole launcher: background, pages, open folder, dragged item and controls.
 struct LauncherView: View {
     @Bindable var store: Store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var panStarted = false
 
     var body: some View {
@@ -50,12 +49,10 @@ struct LauncherView: View {
             let metrics = LauncherMetrics(size: proxy.size, preferences: store.preferences)
             ZStack {
                 ZStack {
-                    ZStack {
-                        if store.preferences.theme.look == .linen { LinenBackground() } else { Color.black.opacity(store.preferences.theme.look.dimming) }
-                    }
-                        .opacity(store.isZoomedOut ? 0 : 1)
+                    Backdrop(store: store).allowsHitTesting(false).accessibilityHidden(true)
+                    Color.clear
                         .contentShape(Rectangle())
-                        .onTapGesture { backgroundTapped() }
+                        .onTapGesture { store.backgroundTapped() }
                         .accessibilityHidden(true)
                     if store.isSearching {
                         SearchResults(store: store, metrics: metrics).transition(.opacity)
@@ -88,30 +85,12 @@ struct LauncherView: View {
             }
             .coordinateSpace(.named("launcher"))
         }
-        .onChange(of: store.isShown, initial: true) { _, shown in if shown { zoomIn() } else { store.isZoomedOut = false } }
         .animation(.smooth(duration: 0.26), value: store.openFolderID)
         .animation(.smooth(duration: 0.26), value: store.isCustomizing)
         .animation(.smooth(duration: 0.26), value: store.isEditing)
         .animation(.smooth(duration: 0.18), value: store.isSearching)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
-    }
-
-    /// Starts the icons off large and lets them settle, or shows them at once with Reduce Motion.
-    private func zoomIn() {
-        guard !reduceMotion else { store.isZoomedOut = false; return }
-        store.isZoomedOut = true
-        Task {
-            // One frame at the starting size, or there is nothing to grow from.
-            try? await Task.sleep(for: .milliseconds(20))
-            withAnimation(.smooth(duration: 0.5)) { store.isZoomedOut = false }
-        }
-    }
-
-    /// A click on nothing closes what is open, then the launcher itself.
-    private func backgroundTapped() {
-        guard Date.now.timeIntervalSince(store.lastDragEnd) > 0.15 else { return }
-        if !store.stepBack() { store.backgroundClicked() }
     }
 
     /// The search field, editing buttons and page dots.
@@ -181,6 +160,13 @@ struct LauncherView: View {
 }
 
 extension Store {
+    /// A click on nothing. It closes the launcher, but puts away an open folder or panel, or ends editing, first.
+    func backgroundTapped() {
+        guard !isPanning, Date.now.timeIntervalSince(lastDragEnd) > 0.15, clicks.allows(at: now) else { return }
+        // Searching doesn't count: with only results in the way, a click beside them means leave.
+        if isCustomizing || openFolderID != nil || isEditing { _ = stepBack() } else { backgroundClicked() }
+    }
+
     /// What to ask `IconProvider` for to draw an app at a size.
     func iconRequest(_ id: String, size: CGFloat, scale: CGFloat, look: IconLook? = nil) -> IconRequest {
         // Sizes are rounded up so resizing a window reuses renders.
@@ -211,24 +197,6 @@ extension Store {
     }
 }
 
-/// One page of the grid.
-struct PageView: View {
-    let store: Store
-    let metrics: LauncherMetrics
-    let items: [LayoutItem]
-    let isCurrent: Bool
-
-    var body: some View {
-        ZStack {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                ItemView(store: store, item: item, icon: metrics.icon, cell: metrics.grid.cell, showsLabel: metrics.showsLabels, isCurrentPage: isCurrent)
-                    .position(metrics.grid.center(index))
-            }
-        }
-        .animation(.smooth(duration: 0.25), value: items)
-    }
-}
-
 // MARK: - Items
 
 /// An app or folder with its name, and everything you can do to it.
@@ -238,7 +206,8 @@ struct ItemView: View {
     let icon: CGFloat
     let cell: CGSize
     let showsLabel: Bool
-    var isCurrentPage = true
+    /// The page it is on, or nil in a folder or search.
+    var page: Int?
     /// When a long press started editing, until the click that ends it has been ignored.
     @State private var longPressed: Date?
 
@@ -273,7 +242,7 @@ struct ItemView: View {
             })
             .contextMenu { menu }
             .overlay(alignment: .top) { hideBadge }
-            .modifier(Jiggle(clock: store.clock, isOn: store.isEditing && isCurrentPage, seed: item.id.hashValue))
+            .modifier(Jiggle(store: store, page: page, seed: item.id.hashValue))
             .opacity(store.drag?.item.id == item.id ? 0 : 1)
     }
 
@@ -294,13 +263,14 @@ struct ItemView: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: cell.width - 8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(6)
         .background {
             if isSelected { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.2)) }
         }
-        .contentShape(Rectangle())
+        .contentShape(ItemShape(icon: icon, labelHeight: showsLabel ? 24 : 0))
     }
 
     @ViewBuilder private var hideBadge: some View {
@@ -329,7 +299,7 @@ struct ItemView: View {
             if store.lastDragEnd < pressed { return }
         }
         // The page follows the pointer, so a swipe that starts on an app also ends on it.
-        guard !store.isPanning, Date.now.timeIntervalSince(store.lastDragEnd) > 0.15 else { return }
+        guard !store.isPanning, Date.now.timeIntervalSince(store.lastDragEnd) > 0.15, store.clicks.allows(at: store.now) else { return }
         switch item {
         case .folder(let folder): store.openFolderID = folder.id
         case .app(let id): if !store.isEditing { store.launch(id) }
@@ -354,16 +324,32 @@ struct ItemView: View {
     }
 }
 
+/// Where a click counts: on the icon, or on the strip its name is in. Not the empty space beside the icon.
+struct ItemShape: Shape {
+    let icon: CGFloat
+    let labelHeight: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(CGRect(x: rect.midX - icon / 2, y: rect.minY, width: icon, height: rect.height))
+        // Wide enough for most names, but never so wide that two apps touch.
+        let width = min(rect.width - 12, icon * 1.25)
+        if labelHeight > 0, width > icon { path.addRect(CGRect(x: rect.midX - width / 2, y: rect.maxY - labelHeight, width: width, height: labelHeight)) }
+        return path
+    }
+}
+
 /// Driven by a clock, not a repeating animation, which could leave icons tilted when it stopped.
 /// Icons share one clock that only runs while editing, so it costs nothing the rest of the time.
 private struct Jiggle: ViewModifier {
-    let clock: JiggleClock
-    let isOn: Bool
+    let store: Store
+    let page: Int?
     let seed: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.rotationEffect(.degrees(isOn && !reduceMotion ? 1.3 * sin(clock.time * 22 + Double(abs(seed % 100)) / 100 * 2 * .pi) : 0))
+        // The page is only looked at while editing, so turning it doesn't wake every icon.
+        let isOn = store.isEditing && !reduceMotion && (page == nil || page == store.page)
+        content.rotationEffect(.degrees(isOn ? 1.3 * sin(store.clock.time * 22 + Double(abs(seed % 100)) / 100 * 2 * .pi) : 0))
     }
 }
 
@@ -530,7 +516,7 @@ private struct SearchResults: View {
 
     var body: some View {
         if store.results.isEmpty {
-            ContentUnavailableView.search(text: store.query)
+            ContentUnavailableView.search(text: store.query).allowsHitTesting(false)
         } else {
             ScrollViewReader { reader in
                 ScrollView {
@@ -541,6 +527,8 @@ private struct SearchResults: View {
                                 .frame(width: metrics.grid.cell.width, height: metrics.grid.cell.height)
                         }
                     }
+                    .frame(maxWidth: .infinity, minHeight: metrics.grid.frame.height, alignment: .top)
+                    .background { Color.clear.contentShape(Rectangle()).onTapGesture { store.backgroundTapped() } }
                 }
                 .scrollIndicators(.never)
                 .frame(width: metrics.grid.frame.width, height: metrics.grid.frame.height)

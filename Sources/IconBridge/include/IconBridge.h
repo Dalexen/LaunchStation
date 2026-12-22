@@ -21,4 +21,9 @@ typedef void (^IBTouchHandler)(const IBTouch *touches, NSInteger count, double t
 - (void)stop;
 @end
 
+/// Reads the Dock's settings, as System Settings does. Nil if macOS no longer offers this.
+NSDictionary<NSString *, id> *_Nullable IBDockPreferences(NSArray<NSString *> *keys);
+/// Changes the Dock's settings, which take effect at once.
+void IBSetDockPreferences(NSDictionary<NSString *, id> *values);
+
 NS_ASSUME_NONNULL_END

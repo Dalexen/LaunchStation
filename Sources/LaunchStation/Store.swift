@@ -64,9 +64,18 @@ struct DragState: Equatable {
     var isEditing = false { didSet { clock.isRunning = isEditing } }
     var isCustomizing = false
     var isRenaming = false
-    var isShown = false
-    /// True for the first moment of opening, before the icons zoom in.
-    var isZoomedOut = false
+    var isShown = false {
+        didSet {
+            guard isShown != oldValue else { return }
+            if isShown { clicks.open(at: now) } else { clicks.close() }
+        }
+    }
+    /// Tells real clicks from accidental ones.
+    @ObservationIgnored var clicks = ClickGuard()
+    /// Whether the pages are on their way somewhere. Set by the view that moves them.
+    @ObservationIgnored var isSliding: () -> Bool = { false }
+    /// The clock `clicks` runs on.
+    var now: Double { ProcessInfo.processInfo.systemUptime }
     var isFullScreen = false
     var systemDark = false
     let pager = Pager()
@@ -322,15 +331,21 @@ struct DragState: Equatable {
 
     // MARK: Showing
 
+    /// Tells `clicks` about a mouse button going down or up, before the button under it hears of it.
+    func noteMouse(_ event: NSEvent) {
+        if event.type == .leftMouseDown { clicks.mouseDown(at: event.locationInWindow, time: now, isMoving: isSliding() || !pager.pull.isZero) }
+        if event.type == .leftMouseUp { clicks.mouseUp(at: event.locationInWindow, time: now) }
+    }
+
     /// Puts everything back to how the launcher should look when it opens.
     func willShow() {
-        query = ""
-        openFolderID = nil
-        selection = nil
-        isZoomedOut = true
-        isEditing = false
-        isCustomizing = false
-        isRenaming = false
+        // Only what needs it is set. Each change makes the views that read it update, just when opening should be quick.
+        if !query.isEmpty { query = "" }
+        if openFolderID != nil { openFolderID = nil }
+        if selection != nil { selection = nil }
+        if isEditing { isEditing = false }
+        if isCustomizing { isCustomizing = false }
+        if isRenaming { isRenaming = false }
         isPanning = false
         lastDragEnd = .distantPast
         pager.pull = 0
@@ -350,8 +365,10 @@ struct DragState: Equatable {
     /// Moves by whole pages. Does nothing while a folder or search covers the grid.
     func turnPage(_ delta: Int) {
         guard openFolderID == nil, !isSearching else { return }
-        page = min(max(0, page + delta), pageCount - 1)
-        selection = nil
+        let next = min(max(0, page + delta), pageCount - 1)
+        // Only what changes is set, since every icon watches the selection.
+        if next != page { page = next }
+        if selection != nil { selection = nil }
     }
 
     // MARK: Keyboard

@@ -15,7 +15,7 @@ A guide for anyone reading or changing the code. Each type and function also exp
 1. `GestureCenter` receives raw touches on a private thread and feeds them to `GestureRecognizer`.
 2. `AppDelegate` checks with `MissionControlWatcher` that Mission Control isn't open, then calls `LauncherController.show()`.
 3. `LauncherController` places the panel and sets `Store.isShown`.
-4. `LauncherView` sees the change and plays the opening.
+4. `PageStrip` sees the change and plays the opening, while `GestureSwitches` turns off the macOS gestures that would get in the way.
 
 ## State
 
@@ -32,10 +32,15 @@ An app that goes missing or is hidden leaves a `Slot` behind. Slots are used in 
 ## Drawing
 
 - `LauncherMetrics` and `GridMetrics` work out every position. Drawing and hit testing both use them, so they can't disagree.
-- `PageStrip` holds all pages in one view and slides it with Core Animation. The slide runs in macOS's render server and stays smooth when the app is busy.
+- `PageStrip` gives each page its own view and keeps it as a finished picture. Sliding, zooming and fading are Core Animation's work, in macOS's render server, so the app has almost nothing to do during them.
+- Don't animate anything in `LauncherView` that runs while opening or turning pages. SwiftUI redraws the whole window for each frame of it. For the same reason an icon shouldn't read `Store.page` or `Store.isShown`.
 - `IconProvider` draws icons in the background and caches them by path, version, look and size.
 - An icon pack replaces the first step. `PackLibrary` finds the icon for an app and describes it as a `PackArt`, which is part of the cache key. `PackRenderer` draws it, using only Core Graphics.
 - Themes (`Look`) change surfaces, not structure. `Looks.swift` has one function for each kind of surface.
+
+## Clicks
+
+`ClickGuard` decides whether an app opens. The mouse has to go down and up in one spot, on an open launcher whose pages stand still, with no four-finger gesture under way. `ItemShape` limits a click to the icon and its name, and a click anywhere else is a click on nothing, which closes the launcher.
 
 ## Private API
 
@@ -43,7 +48,8 @@ An app that goes missing or is hidden leaves a `Slot` behind. Slots are used in 
 | --- | --- | --- |
 | Themed icons | IconServices | Icons are filtered with Core Image instead |
 | Four-finger gestures | MultitouchSupport | The keyboard shortcut still works |
-| Blocking Mission Control swipes | A private event type | Swiping up also opens Mission Control |
+| Turning off macOS's gestures | The Dock's settings in HIServices, and a Spotlight setting | macOS reacts to the same gesture too |
+| Blocking swipes between Spaces | A private event type, with the Accessibility permission | Swiping sideways changes Space |
 
 ## Files
 

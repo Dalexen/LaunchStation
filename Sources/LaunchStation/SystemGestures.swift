@@ -2,7 +2,8 @@ import AppKit
 import ApplicationServices
 import LaunchStationCore
 
-/// Keeps Mission Control, App Exposé and Space switching from starting behind the launcher.
+/// Keeps swipes between Spaces from working behind the launcher. An extra for people who give the Accessibility
+/// permission; `GestureSwitches` takes care of Mission Control without it.
 ///
 /// macOS sends those trackpad swipes to the Dock as events. An event tap can drop them, which needs
 /// the Accessibility permission. It listens for that one kind of event and only while the launcher is open.

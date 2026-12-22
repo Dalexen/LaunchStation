@@ -29,13 +29,18 @@ An app that disappears while it updates goes back to the same place afterwards.
 
 LaunchStation lives in the menu bar and makes no network connections. Settings are in the menu bar icon, or in the buttons that appear when you hold down on an app.
 
-### Accessibility permission
+### Permissions
 
-The first time you close LaunchStation, macOS asks whether to give it the Accessibility permission. It uses this only to stop Mission Control and Space-switching swipes while the launcher is open, and to notice when Mission Control is already open. Everything else works without it, but swiping up will then close LaunchStation and open Mission Control too. The permission may need to be turned on again after an update, because the app isn't signed with an Apple developer certificate.
+LaunchStation doesn't need any, and doesn't ask for any. One extra uses the Accessibility permission: blocking swipes between Spaces while the launcher is open. To have it, turn it on in Settings → Gesture. macOS ties that permission to the exact copy of the app, so it has to be given again after an update, because the app isn't signed with an Apple developer certificate.
 
-### If the gesture also does something else
+### Gestures macOS also uses
 
-Outside LaunchStation, macOS keeps its own four-finger gestures. Four fingers down is free unless App Exposé is turned on. If you choose a gesture that macOS uses, LaunchStation's settings say so and link to Trackpad settings.
+- **Pinching.** In macOS 27 a four-finger pinch opens Siri and Apps. If you choose a pinch for LaunchStation, it turns that one off while it's running, and back on when you quit or choose another gesture.
+- **Mission Control, App Exposé and Show Desktop** are turned off while the launcher is open, and back on when it closes.
+
+These are the switches in System Settings → Trackpad → More Gestures. If LaunchStation is ever cut off before it can turn them back on, it does so the next time it starts.
+
+Outside LaunchStation, macOS keeps its own four-finger gestures. Four fingers down is free unless App Exposé is turned on. If you choose a swipe that macOS uses, LaunchStation's settings say so and link to Trackpad settings.
 
 ## Build
 

@@ -140,3 +140,16 @@ static int IBContactFrame(MTDevice device, MTTouch *touches, int count, double t
 
 - (void)dealloc { [self stop]; }
 @end
+
+// The Dock's settings go through HIServices, which AppKit has already loaded.
+NSDictionary *IBDockPreferences(NSArray<NSString *> *keys) {
+    OSStatus (*copy)(CFArrayRef, CFDictionaryRef *) = dlsym(RTLD_DEFAULT, "CoreDockCopyPreferences");
+    CFDictionaryRef result = NULL;
+    if (!copy || copy((__bridge CFArrayRef)keys, &result) != noErr || !result) return nil;
+    return CFBridgingRelease(result);
+}
+
+void IBSetDockPreferences(NSDictionary<NSString *, id> *values) {
+    OSStatus (*set)(CFDictionaryRef) = dlsym(RTLD_DEFAULT, "CoreDockSetPreferences");
+    if (set) set((__bridge CFDictionaryRef)values);
+}

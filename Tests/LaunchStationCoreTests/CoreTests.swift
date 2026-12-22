@@ -269,6 +269,21 @@ private func text(_ layout: Layout) -> [String] {
         #expect(run(dx: 0.03, dy: 0.03, scale: 0.5) == [.pinchIn])
     }
 
+    /// A real pinch: the thumb hardly moves while three fingers come down to it, so the whole hand drifts.
+    @Test func pinchWithADriftingHand() {
+        for (extra, expected) in [(0, TrackpadGesture.pinchIn), (1, .pinchIn)] {
+            var r = GestureRecognizer(), found: [TrackpadGesture] = []
+            let fingers = [(0.35, 0.75), (0.48, 0.82), (0.6, 0.78)] + (extra == 1 ? [(0.7, 0.7)] : []), thumb = (0.42, 0.3)
+            for i in 0...14 {
+                let t = Double(i) / 14
+                var touches = fingers.enumerated().map { Touch(id: $0.offset, x: $0.element.0 + (0.45 - $0.element.0) * 0.6 * t, y: $0.element.1 - 0.32 * t) }
+                touches.append(Touch(id: 9, x: thumb.0, y: thumb.1 + 0.05 * t))
+                if let gesture = r.feed(touches, at: Double(i) * 0.02) { found.append(gesture) }
+            }
+            #expect(found == [expected], "\(4 + extra) fingers")
+        }
+    }
+
     @Test func firesOncePerTouch() {
         var r = GestureRecognizer()
         #expect(play(&r, 0, -0.4, 1, 4, 0.02, from: 0) == [.swipeDown])

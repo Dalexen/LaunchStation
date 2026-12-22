@@ -135,15 +135,16 @@ private struct GestureSettings: View {
                 }
                 .disabled(!store.preferences.gestureEnabled)
             } footer: {
-                Text("\(Self.names[gesture.opposite]!) with four fingers closes it.")
+                Text("\(Self.names[gesture.opposite]!) with four fingers closes it."
+                     + (gesture == .pinchIn || gesture == .pinchOut ? " macOS uses the same pinch for Siri and Apps, so LaunchStation turns that off while it’s running." : ""))
             }
             Section {
-                LabeledContent("Block Mission Control while open") {
+                LabeledContent("Also block switching Spaces") {
                     if isAllowed { Text("On") } else { Button("Allow…") { SystemGestureBlocker.requestPermission() } }
                 }
             } footer: {
-                Text(isAllowed ? "Swipes for Mission Control and Spaces do nothing until you close LaunchStation."
-                     : "Needs the Accessibility permission. Without it, swiping up closes LaunchStation and opens Mission Control too.")
+                Text("Mission Control and App Exposé are already blocked while LaunchStation is open. "
+                     + (isAllowed ? "So are swipes between Spaces." : "Swipes between Spaces need the Accessibility permission, which is optional."))
             }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in isAllowed = SystemGestureBlocker.isAllowed }
             if store.preferences.gestureEnabled, let conflict = GestureCenter.conflict(for: gesture) {

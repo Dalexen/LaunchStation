@@ -57,16 +57,30 @@ import LaunchStationCore
     private final class Box: @unchecked Sendable {
         let lock = NSLock()
         var recognizer = GestureRecognizer()
+        var hadHand = false
     }
 
+    /// Four or more fingers have come down, or have just lifted.
+    var onHand: (Bool) -> Void = { _ in }
+
+    /// Leads back here from the touch thread.
+    @MainActor private final class Hand { weak var center: GestureCenter?; func call(_ isDown: Bool) { center?.onHand(isDown) } }
+
     init(action: @escaping @MainActor (TrackpadGesture) -> Void) {
-        let box = Box()
+        let box = Box(), hand = Hand()
         trackpad = IBTrackpad { touches, count, time in
             let list = (0..<count).map { Touch(id: Int(touches[$0].identifier), x: Double(touches[$0].x), y: Double(touches[$0].y)) }
-            guard let gesture = box.lock.withLock({ box.recognizer.feed(list, at: time) }) else { return }
+            let (gesture, hasHand, handChanged) = box.lock.withLock {
+                let hasHand = list.count >= 4, changed = hasHand != box.hadHand
+                box.hadHand = hasHand
+                return (box.recognizer.feed(list, at: time), hasHand, changed)
+            }
+            if handChanged { DispatchQueue.main.async { MainActor.assumeIsolated { hand.call(hasHand) } } }
+            guard let gesture else { return }
             if Options.current.logGestures { NSLog("LaunchStation: gesture %@", gesture.rawValue) }
             DispatchQueue.main.async { MainActor.assumeIsolated { action(gesture) } }
         }
+        hand.center = self
         // Trackpads stop reporting after sleep, and Magic Trackpads come and go.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.restartSoon() }
@@ -114,11 +128,11 @@ import LaunchStationCore
         let vertical = isOn("TrackpadFourFingerVertSwipeGesture", default: true)
         let horizontal = isOn("TrackpadFourFingerHorizSwipeGesture", default: true)
         let pinch = isOn("TrackpadFourFingerPinchGesture", default: true)
+        // Pinching in isn't listed: `GestureSwitches` turns that one off.
         return switch gesture {
         case .swipeUp where vertical && isOn("showMissionControlGestureEnabled", "com.apple.dock", default: true): "Mission Control"
         case .swipeDown where vertical && isOn("showAppExposeGestureEnabled", "com.apple.dock", default: false): "App Exposé"
         case .swipeLeft where horizontal, .swipeRight where horizontal: "switching between full-screen apps"
-        case .pinchIn where pinch && isOn("showLaunchpadGestureEnabled", "com.apple.dock", default: true): "opening Apps"
         case .pinchOut where pinch && isOn("showDesktopGestureEnabled", "com.apple.dock", default: true): "showing the desktop"
         default: nil
         }
