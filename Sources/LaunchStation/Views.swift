@@ -48,7 +48,10 @@ struct LauncherView: View {
             let metrics = LauncherMetrics(size: proxy.size, preferences: store.preferences)
             ZStack {
                 ZStack {
-                    Color.black.opacity(0.12)
+                    ZStack {
+                        if store.preferences.theme.look == .linen { LinenBackground() } else { Color.black.opacity(store.preferences.theme.look.dimming) }
+                    }
+                        .opacity(store.opening == .waiting ? 0 : 1)
                         .contentShape(Rectangle())
                         .onTapGesture { backgroundTapped() }
                         .accessibilityHidden(true)
@@ -73,7 +76,7 @@ struct LauncherView: View {
                 }
                 .simultaneousGesture(dragGesture(metrics))
 
-                if store.opening != .done { OpeningGlass(size: proxy.size, opening: store.opening) }
+                if store.opening != .done, store.preferences.theme.look == .glass { OpeningGlass(size: proxy.size, opening: store.opening) }
                 if store.openFolderID == nil { chrome(metrics) }
                 if store.isCustomizing {
                     CustomizePanel(store: store)
@@ -84,9 +87,6 @@ struct LauncherView: View {
             }
             .coordinateSpace(.named("launcher"))
         }
-        // Closing draws back a little as it fades. Opening has its own effect.
-        .scaleEffect(store.isShown || reduceMotion || !store.isFullScreen ? 1 : 0.94)
-        .animation(store.isShown || reduceMotion ? nil : .smooth(duration: 0.18), value: store.isShown)
         .onChange(of: store.isShown, initial: true) { _, shown in if shown { playOpening() } else { store.opening = .done } }
         .animation(.smooth(duration: 0.26), value: store.openFolderID)
         .animation(.smooth(duration: 0.26), value: store.isCustomizing)
@@ -103,8 +103,8 @@ struct LauncherView: View {
             // One frame at the starting size, or there is nothing to grow from.
             try? await Task.sleep(for: .milliseconds(20))
             guard store.opening == .waiting else { return }
-            withAnimation(.spring(duration: 0.62, bounce: 0.26)) { store.opening = .spreading }
-            try? await Task.sleep(for: .milliseconds(400))
+            withAnimation(.smooth(duration: 0.55)) { store.opening = .spreading }
+            try? await Task.sleep(for: .milliseconds(360))
             guard store.opening == .spreading else { return }
             withAnimation(.smooth(duration: 0.3)) { store.opening = .done }
         }
@@ -218,16 +218,10 @@ struct PageView: View {
         ZStack {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 ItemView(store: store, item: item, icon: metrics.icon, cell: metrics.grid.cell, showsLabel: metrics.showsLabels, isCurrentPage: isCurrent)
-                    .modifier(Arrival(waiting: isCurrent && store.opening == .waiting, distance: distance(index)))
                     .position(metrics.grid.center(index))
             }
         }
         .animation(.smooth(duration: 0.25), value: items)
-    }
-
-    private func distance(_ index: Int) -> Double {
-        let center = metrics.grid.center(index)
-        return min(1, hypot(center.x - metrics.size.width / 2, center.y) / hypot(metrics.size.width / 2, metrics.size.height))
     }
 }
 
@@ -449,7 +443,7 @@ private struct FolderOverlay: View {
                 .onTapGesture { store.openFolderID = nil }
                 .accessibilityHidden(true)
             RoundedRectangle(cornerRadius: 36, style: .continuous).fill(.clear)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+                .panelSurface(store.preferences.theme.look, radius: store.preferences.theme.look.folderRadius)
                 .contentShape(Rectangle())
                 .onTapGesture { renaming = false }
                 .frame(width: area.panel.width, height: area.panel.height)
@@ -506,7 +500,7 @@ private struct SearchField: View {
         .font(.system(size: 14))
         .padding(.horizontal, 12)
         .frame(height: 34)
-        .glassEffect(.regular, in: Capsule())
+        .searchSurface(store.preferences.theme.look)
         .onAppear { focused = true }
         .onChange(of: store.isShown) { _, shown in if shown { focused = true } }
     }
@@ -541,6 +535,14 @@ private struct SearchResults: View {
 
 // MARK: - Chrome
 
+private struct MenuChrome: ViewModifier {
+    let look: Look
+
+    func body(content: Content) -> some View {
+        if look == .glass { content.buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()) } else { content.buttonStyle(ClassicButton(look: look)) }
+    }
+}
+
 /// Shown after holding down on an app.
 private struct Toolbar: View {
     let store: Store
@@ -564,24 +566,21 @@ private struct Toolbar: View {
                 }
                 .menuStyle(.button)
                 .menuIndicator(.hidden)
-                .buttonStyle(.plain)
+                .modifier(MenuChrome(look: store.preferences.theme.look))
                 .fixedSize()
-                .glassEffect(.regular.interactive(), in: Capsule())
                 .accessibilityLabel("More")
                 Button("Done") {
                     store.isCustomizing = false
                     store.isEditing = false
                 }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.capsule)
+                .chromeButton(store.preferences.theme.look, prominent: true)
             }
         }
     }
 
     private func button(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: symbol).frame(width: 18, height: 18) }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.capsule)
+            .chromeButton(store.preferences.theme.look)
             .help(title)
             .accessibilityLabel(title)
     }
@@ -617,17 +616,17 @@ struct CustomizePanel: View {
             HStack {
                 Text("Customize").font(.headline)
                 Spacer()
-                Button("Done") { store.isCustomizing = false }.buttonStyle(.glass)
+                Button("Done") { store.isCustomizing = false }.chromeButton(store.preferences.theme.look)
             }
             ThemeControls(store: store)
         }
         .padding(20)
         .frame(width: 520)
-        .glassEffect(.regular.tint(.black.opacity(0.35)), in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .panelSurface(store.preferences.theme.look, radius: store.preferences.theme.look == .linen ? 12 : 30, dark: true)
     }
 }
 
-/// The icon style controls, shared by the launcher and the Settings window.
+/// The theme and icon style controls, shared by the launcher and the Settings window.
 struct ThemeControls: View {
     @Bindable var store: Store
 
@@ -641,6 +640,7 @@ struct ThemeControls: View {
     var body: some View {
         let theme = store.preferences.theme
         VStack(spacing: 16) {
+            LookPicker(store: store)
             HStack(spacing: 8) {
                 ForEach(IconStyle.allCases, id: \.self) { style in
                     let selected = theme.style == style

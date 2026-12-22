@@ -2,59 +2,64 @@ import SwiftUI
 
 enum Opening { case waiting, spreading, done }
 
-/// A drop of glass that falls from the top of the screen and spreads until it covers everything,
-/// bending what's under it as its thick edge passes.
+/// Four sheets of glass slide in from the corners and melt together in the middle.
 struct OpeningGlass: View {
     let size: CGSize
     let opening: Opening
 
     var body: some View {
-        let small = opening == .waiting
-        let shape = RoundedRectangle(cornerRadius: small ? 55 : 120, style: .continuous)
-        Color.clear
-            // Ends past the screen's edges, so the rim runs off it.
-            .frame(width: small ? 200 : size.width * 1.2, height: small ? 110 : size.height * 1.28)
-            .glassEffect(.clear, in: shape)
-            .overlay { bevel(shape).blendMode(.plusLighter) }
-            .shadow(color: .black.opacity(0.45), radius: 50, y: 24)
-            .position(x: size.width / 2, y: small ? size.height * 0.02 : size.height / 2)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .transition(.opacity)
+        let waiting = opening == .waiting
+        // Each ends past the middle, so they overlap and the last seam disappears.
+        let sheet = CGSize(width: size.width * 0.78, height: size.height * 0.78)
+        GlassEffectContainer(spacing: 90) {
+            ZStack {
+                ForEach(0..<4, id: \.self) { corner in
+                    let x: CGFloat = corner % 2 == 0 ? -1 : 1, y: CGFloat = corner < 2 ? -1 : 1
+                    let shape = RoundedRectangle(cornerRadius: 130, style: .continuous)
+                    Color.clear
+                        .frame(width: sheet.width, height: sheet.height)
+                        .glassEffect(.clear, in: shape)
+                        // Gone by the time the sheets meet, or the seams would show as a cross.
+                        .overlay { bevel(shape).opacity(waiting ? 1 : 0).animation(.easeIn(duration: 0.17), value: waiting) }
+                        // From just peeking in at the corner to covering its quarter and more.
+                        .offset(x: x * (waiting ? size.width * 0.8 : size.width * 0.22), y: y * (waiting ? size.height * 0.8 : size.height * 0.22))
+                }
+            }
+            .frame(width: size.width, height: size.height)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .transition(.opacity)
     }
 
     /// Light caught in the curved edge: a soft glow inside, a thin rainbow, and a sharp highlight.
     private func bevel(_ shape: RoundedRectangle) -> some View {
         ZStack {
-            shape.strokeBorder(.white.opacity(0.34), lineWidth: 46).blur(radius: 20)
-            shape.inset(by: 7).strokeBorder(Self.rainbow, lineWidth: 12).blur(radius: 5).opacity(0.6)
-            shape.strokeBorder(Self.highlight, lineWidth: 3)
+            shape.strokeBorder(.white.opacity(0.3), lineWidth: 46).blur(radius: 20)
+            shape.inset(by: 7).strokeBorder(Self.rainbow, lineWidth: 12).blur(radius: 6).opacity(0.55)
+            shape.strokeBorder(.white.opacity(0.8), lineWidth: 2)
         }
         .clipShape(shape)
+        .blendMode(.plusLighter)
     }
 
     private static let rainbow = AngularGradient(colors: [
         Color(red: 0.4, green: 0.85, blue: 1), Color(red: 0.75, green: 0.6, blue: 1), Color(red: 1, green: 0.6, blue: 0.75),
         Color(red: 1, green: 0.85, blue: 0.55), Color(red: 0.6, green: 1, blue: 0.8), Color(red: 0.4, green: 0.85, blue: 1),
     ], center: .center)
-    private static let highlight = LinearGradient(stops: [
-        .init(color: .white, location: 0), .init(color: .white.opacity(0.25), location: 0.35),
-        .init(color: .white.opacity(0.25), location: 0.65), .init(color: .white.opacity(0.95), location: 1),
-    ], startPoint: .topLeading, endPoint: .bottomTrailing)
 }
 
-/// Each icon drops into place as the glass reaches it.
-struct Arrival: ViewModifier {
-    let waiting: Bool
-    /// 0 where the drop starts, 1 at the far corners.
-    let distance: Double
+/// Icons come in from beyond the screen's corners and settle into the grid, as Launchpad's did,
+/// and go back out the same way.
+struct Zoom: ViewModifier {
+    let isOut: Bool
+    let isClosing: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(waiting ? 0.35 : 1)
-            .offset(y: waiting ? -70 : 0)
-            .opacity(waiting ? 0 : 1)
-            .animation(waiting || reduceMotion ? nil : .spring(duration: 0.46, bounce: 0.34).delay(0.03 + 0.3 * distance), value: waiting)
+            .scaleEffect(isOut && !reduceMotion ? (isClosing ? 1.25 : 1.6) : 1)
+            .opacity(isOut ? 0 : 1)
+            .animation(isClosing ? .easeIn(duration: 0.17) : .smooth(duration: 0.5), value: isOut)
     }
 }

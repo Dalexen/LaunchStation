@@ -10,7 +10,7 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             Tab("General", systemImage: "gearshape") { GeneralSettings(store: store, hotkeys: hotkeys) }
-            Tab("Icons", systemImage: "paintbrush") {
+            Tab("Appearance", systemImage: "paintbrush") {
                 Form { ThemeControls(store: store) }.formStyle(.grouped)
             }
             Tab("Gesture", systemImage: "hand.draw") { GestureSettings(store: store) }

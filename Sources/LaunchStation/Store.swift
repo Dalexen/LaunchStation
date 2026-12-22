@@ -286,6 +286,7 @@ struct DragState: Equatable {
         query = ""
         openFolderID = nil
         selection = nil
+        opening = .waiting
         isEditing = false
         isCustomizing = false
         isRenaming = false

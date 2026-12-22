@@ -8,6 +8,11 @@ public enum Shade: String, Codable, CaseIterable, Sendable {
     case automatic, light, dark
 }
 
+/// The launcher's own style: its background, search field, folders and buttons.
+public enum Look: String, Codable, CaseIterable, Sendable {
+    case glass, sequoia, linen
+}
+
 public struct IconTheme: Codable, Hashable, Sendable {
     public var style: IconStyle = .automatic
     /// Whether clear and tinted icons use a light or dark backdrop.
@@ -16,6 +21,7 @@ public struct IconTheme: Codable, Hashable, Sendable {
     public var saturation: Double = 0.75
     public var brightness: Double = 0.95
     public var largeIcons = false
+    public var look: Look = .glass
 
     public init() {}
 
@@ -27,6 +33,7 @@ public struct IconTheme: Codable, Hashable, Sendable {
         saturation = ((try? c.decode(Double.self, forKey: .saturation)) ?? 0.75).clamped(0...1)
         brightness = ((try? c.decode(Double.self, forKey: .brightness)) ?? 0.95).clamped(0...1)
         largeIcons = (try? c.decode(Bool.self, forKey: .largeIcons)) ?? false
+        look = (try? c.decode(Look.self, forKey: .look)) ?? .glass
     }
 }
 

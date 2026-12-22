@@ -85,6 +85,7 @@ struct Pages: View {
             ForEach(Array(pages.enumerated()), id: \.offset) { index, items in
                 PageView(store: store, metrics: metrics, items: items, isCurrent: index == store.page)
                     .frame(width: metrics.size.width, height: metrics.size.height)
+                    .modifier(Zoom(isOut: index == store.page && (store.opening == .waiting || !store.isShown), isClosing: !store.isShown))
                     .blur(radius: folderOpen ? 14 : 0)
                     .opacity(folderOpen ? 0.45 : 1)
                     .accessibilityHidden(index != store.page)

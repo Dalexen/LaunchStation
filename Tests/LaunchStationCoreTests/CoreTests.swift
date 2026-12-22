@@ -187,6 +187,8 @@ private func text(_ layout: Layout) -> [String] {
         #expect(prefs.grid.columns == 12 && prefs.grid.rows == 3)
         #expect(prefs.theme.style == .automatic && prefs.theme.hue == 1)
         #expect(prefs.gesture == .swipeDown)
+        #expect(try JSONDecoder().decode(IconTheme.self, from: Data(#"{"style":"dark"}"#.utf8)).look == .glass, "settings saved before themes existed")
+        #expect(try JSONDecoder().decode(IconTheme.self, from: Data(#"{"look":"linen"}"#.utf8)).look == .linen)
         var off = Preferences(); off.hotkey = nil
         #expect(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(off)) == off)
     }

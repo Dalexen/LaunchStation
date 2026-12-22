@@ -1,4 +1,10 @@
 {
+  "fill": {
+    "linear-gradient": [
+      "display-p3:1.00,0.45,0.25,1",
+      "display-p3:0.90,0.22,0.16,1"
+    ]
+  },
   "groups": [
     {
       "layers": [
@@ -9,7 +15,7 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.25
+        "opacity": 0.5
       },
       "translucency": {
         "enabled": false,
@@ -25,11 +31,11 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.35
+        "opacity": 0.4
       },
       "translucency": {
         "enabled": true,
-        "value": 0.25
+        "value": 0.4
       }
     }
   ],
@@ -37,24 +43,5 @@
     "squares": [
       "macOS"
     ]
-  },
-  "fill-specializations": [
-    {
-      "value": {
-        "linear-gradient": [
-          "display-p3:1.0,1.0,1.0,1",
-          "display-p3:0.89,0.90,0.92,1"
-        ]
-      }
-    },
-    {
-      "appearance": "dark",
-      "value": {
-        "linear-gradient": [
-          "display-p3:0.19,0.19,0.20,1",
-          "display-p3:0.07,0.07,0.08,1"
-        ]
-      }
-    }
-  ]
+  }
 }
