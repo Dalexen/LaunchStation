@@ -5,6 +5,10 @@ import SwiftUI
 private final class LauncherPanel: NSPanel {
     // Borderless windows refuse keyboard focus by default, and search needs it.
     override var canBecomeKey: Bool { true }
+
+    /// A panel closes itself on Escape. Step back instead, so Escape clears a search before closing.
+    var onCancel: () -> Void = {}
+    override func cancelOperation(_ sender: Any?) { onCancel() }
 }
 
 /// Owns the launcher's window: a full-screen panel, or an ordinary window for testing.
@@ -101,6 +105,7 @@ private final class LauncherPanel: NSPanel {
             panel.isMovable = false
             panel.hasShadow = false
             panel.animationBehavior = .none
+            panel.onCancel = { [weak self] in self?.stepBackOrHide() }
             window = panel
         } else {
             window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1120, height: 740),
@@ -158,7 +163,9 @@ private final class LauncherPanel: NSPanel {
     private func installMonitor() {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel]) { [weak self] event in
-            guard let self, event.window === self.window else { return event }
+            guard let self, let window = self.window else { return event }
+            // Keys sent by assistive or automation software may not name a window.
+            guard event.window === window || (event.window == nil && event.type == .keyDown && window.isKeyWindow) else { return event }
             return (event.type == .keyDown ? self.key(event) : self.scroll(event)) ? nil : event
         }
     }
@@ -167,6 +174,8 @@ private final class LauncherPanel: NSPanel {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
     }
+
+    private func stepBackOrHide() { if !store.stepBack() { hide() } }
 
     /// Returns true when the key was used.
     private func key(_ event: NSEvent) -> Bool {
@@ -182,7 +191,7 @@ private final class LauncherPanel: NSPanel {
         let columns = store.openFolder.map { LauncherMetrics.folderColumns($0.apps.count) } ?? store.preferences.grid.columns
         switch event.keyCode {
         case 53: // Escape
-            if !store.stepBack() { hide() }
+            stepBackOrHide()
         case 36, 76: // Return, Enter
             guard store.selection != nil else { return false }
             store.activateSelection()
