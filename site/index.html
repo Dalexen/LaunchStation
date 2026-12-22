@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>LaunchStation: a free Launchpad replacement for macOS Tahoe</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="A free Launchpad replacement for macOS Tahoe, with pages, folders, a four-finger swipe and icon packs: glossy skeuomorphic icons, flat ones, or your own.">
+<meta name="description" content="A free Launchpad replacement for macOS Tahoe, with pages, folders, a four-finger swipe, hidden apps, three themes and icon packs you can make yourself.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="author" content="Noah Williams">
 <link rel="canonical" href="https://launchstation.noahwilliams.cc/">
@@ -12,14 +12,14 @@
 <meta property="og:site_name" content="LaunchStation">
 <meta property="og:url" content="https://launchstation.noahwilliams.cc/">
 <meta property="og:title" content="LaunchStation: a free Launchpad replacement for macOS Tahoe">
-<meta property="og:description" content="A free Launchpad replacement for macOS Tahoe, with pages, folders, a four-finger swipe and icon packs: glossy skeuomorphic icons, flat ones, or your own.">
+<meta property="og:description" content="A free Launchpad replacement for macOS Tahoe, with pages, folders, a four-finger swipe, hidden apps, three themes and icon packs you can make yourself.">
 <meta property="og:image" content="https://launchstation.noahwilliams.cc/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="LaunchStation showing Mac apps with glossy icons on dark linen">
+<meta property="og:image:alt" content="LaunchStation showing Mac apps on dark linen">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ff5a36">
-<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "LaunchStation", "url": "https://launchstation.noahwilliams.cc/", "description": "A free Launchpad replacement for macOS Tahoe, with pages, folders, a four-finger swipe and icon packs: glossy skeuomorphic icons, flat ones, or your own.", "applicationCategory": "UtilitiesApplication", "operatingSystem": "macOS 26 or later", "image": "https://launchstation.noahwilliams.cc/icon.png", "screenshot": "https://launchstation.noahwilliams.cc/shots/lion.jpg", "softwareVersion": "2.0.0", "downloadUrl": "https://github.com/Dalexen/LaunchStation/releases/latest", "license": "https://opensource.org/license/mit", "sameAs": "https://github.com/Dalexen/LaunchStation", "author": {"@type": "Person", "name": "Noah Williams"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I get Launchpad back on macOS Tahoe?", "acceptedAnswer": {"@type": "Answer", "text": "macOS 26 Tahoe replaced Launchpad with the Apps app, and there’s no setting to bring it back. LaunchStation does the same job as a separate app: a full-screen grid with pages and folders, opened with a trackpad gesture or a keyboard shortcut."}}, {"@type": "Question", "name": "Is it free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It’s open source under the MIT license, with no account, ads or in-app purchases. The code is a public repository on GitHub."}}, {"@type": "Question", "name": "Which Macs does it run on?", "acceptedAnswer": {"@type": "Answer", "text": "Any Mac with macOS 26 Tahoe or later. The download includes both Apple silicon and Intel."}}, {"@type": "Question", "name": "Can it hide apps I don’t want to see?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Right-click an app and choose Hide. It stays installed, and you can bring it back in Settings."}}, {"@type": "Question", "name": "Does it send any data?", "acceptedAnswer": {"@type": "Answer", "text": "No. It makes no network connections, and your layout stays on your Mac."}}]}]</script>
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "LaunchStation", "url": "https://launchstation.noahwilliams.cc/", "description": "A free Launchpad replacement for macOS Tahoe, with pages, folders, a four-finger swipe, hidden apps, three themes and icon packs you can make yourself.", "applicationCategory": "UtilitiesApplication", "operatingSystem": "macOS 26 or later", "image": "https://launchstation.noahwilliams.cc/icon.png", "screenshot": "https://launchstation.noahwilliams.cc/shots/lion.jpg", "softwareVersion": "2.0.1", "downloadUrl": "https://github.com/Dalexen/LaunchStation/releases/latest", "license": "https://opensource.org/license/mit", "sameAs": "https://github.com/Dalexen/LaunchStation", "author": {"@type": "Person", "name": "Noah Williams"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I get Launchpad back on macOS Tahoe?", "acceptedAnswer": {"@type": "Answer", "text": "macOS 26 Tahoe replaced Launchpad with the Apps app, and there’s no setting to bring it back. LaunchStation does the same job as a separate app: a full-screen grid with pages and folders, opened with a trackpad gesture or a keyboard shortcut."}}, {"@type": "Question", "name": "Is it free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It’s open source under the MIT license, with no account, ads or in-app purchases. The code is a public repository on GitHub."}}, {"@type": "Question", "name": "Which Macs does it run on?", "acceptedAnswer": {"@type": "Answer", "text": "Any Mac with macOS 26 Tahoe or later. The download includes both Apple silicon and Intel."}}, {"@type": "Question", "name": "Can it hide apps I don’t want to see?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Right-click an app and choose Hide. It stays installed, and you can bring it back in Settings."}}, {"@type": "Question", "name": "Does it send any data?", "acceptedAnswer": {"@type": "Answer", "text": "No. It makes no network connections, and your layout stays on your Mac."}}]}]</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon.png">
 <link rel="preload" as="image" href="shots/lion.jpg">
@@ -56,7 +56,8 @@ nav a{text-decoration:none;padding:10px 0}nav a:hover{text-decoration:underline}
 .two p{margin-top:18px;max-width:46ch}
 .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 72px;margin-top:48px}
 .list p{margin-top:8px;max-width:48ch}
-.wall{width:100%;height:auto;margin-top:44px;border-radius:clamp(10px,1.6vw,22px)}
+figure{margin:44px 0 0}figcaption{margin-top:12px;font-size:15px}
+.wall{width:100%;height:auto;border-radius:clamp(10px,1.6vw,22px)}
 ol{margin:32px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 48px}
 ol p{margin-top:8px}
 footer{padding:36px max(5vw,20px);background:var(--plum);color:#fff;font-size:15px}
@@ -72,7 +73,7 @@ footer div{display:flex;flex-wrap:wrap;gap:12px 28px}footer span{margin-right:au
 <main>
 <header class="band hero"><div class="in">
   <div class="top">
-    <h1>Launchpad is back, and so are the good icons</h1>
+    <h1>Launchpad is back, and it matches your icons</h1>
     <div>
       <p>A full-screen home for your Mac’s apps, with pages, folders and icon packs. It’s a Launchpad replacement for macOS Tahoe.</p>
       <a class="btn" href="https://github.com/Dalexen/LaunchStation/releases/latest">Download for Mac</a> <a class="btn line" href="https://github.com/Dalexen/LaunchStation">View on GitHub</a>
@@ -81,7 +82,7 @@ footer div{display:flex;flex-wrap:wrap;gap:12px 28px}footer span{margin-right:au
   </div>
   <fieldset class="show">
     <div class="styles" role="radiogroup" aria-label="Theme and icon style"></div>
-    <div class="frame"><img class="on" src="shots/lion.jpg" alt="LaunchStation with the Lion theme: glossy, wooden and leather icons on dark linen"></div>
+    <div class="frame"><img class="on" src="shots/lion.jpg" alt="LaunchStation with the Lion theme: Mac apps on dark linen"></div>
   </fieldset>
 </div></header>
 
@@ -97,12 +98,12 @@ footer div{display:flex;flex-wrap:wrap;gap:12px 28px}footer span{margin-right:au
 
 <section class="band peach"><div class="in">
   <div class="two">
-    <h2>Leather, wood and gloss. Or none of it.</h2>
-    <p>The Lion theme comes with skeuomorphic icons, and Sequoia with flat ones. Each pack has 205 icons, for Apple’s apps and 125 popular others, from Chrome to VLC. Everything else keeps its own icon, reshaped to fit in.</p>
+    <h2>Make the icons yours</h2>
+    <p>With an icon pack, any app can have a new icon. A pack is a folder with a small text file and your images. LaunchStation makes a starter pack for you, and works out the dark, clear and tinted versions.</p>
   </div>
-  <img class="wall" src="icons.jpg" width="1920" height="960" loading="lazy" alt="Forty icons for popular apps: the top half flat, the bottom half made of leather, wood, metal and glass">
+  <figure><img class="wall" src="shots/example.jpg" width="1680" height="1110" loading="lazy" alt="LaunchStation with the Lion theme and an icon pack of leather, wood, metal and glossy icons"><figcaption>An example of what a pack can do. This one isn’t included.</figcaption></figure>
   <div class="list">
-    <div><h3>Make your own pack</h3><p>A pack is a folder with a small text file and your images. LaunchStation makes a starter pack for you, and works out the dark, clear and tinted versions. <a href="https://github.com/Dalexen/LaunchStation/blob/main/docs/ICON-PACKS.md">Read the guide</a>.</p></div>
+    <div><h3>Start with the guide</h3><p>It covers the format, drawing with colors and materials, and checking your work. <a href="https://github.com/Dalexen/LaunchStation/blob/main/docs/ICON-PACKS.md">Read the guide</a>.</p></div>
     <div><h3>Share it</h3><p>Send the pack to a friend. They double-click it and it’s in the menu. Packs hold only pictures, never code.</p></div>
   </div>
 </div></section>
@@ -141,9 +142,9 @@ footer div{display:flex;flex-wrap:wrap;gap:12px 28px}footer span{margin-right:au
   </div>
 </div></section>
 </main>
-<footer><div class="in"><span>© 2026–2027 Noah Williams. MIT licensed. Not affiliated with Apple or the makers of the apps shown. Names and logos belong to their owners.</span><a href="https://github.com/Dalexen/LaunchStation">GitHub repository</a><a href="https://github.com/Dalexen/LaunchStation/issues">Report a problem</a></div></footer>
+<footer><div class="in"><span>© 2026–2027 Noah Williams. MIT licensed. Not affiliated with Apple.</span><a href="https://github.com/Dalexen/LaunchStation">GitHub repository</a><a href="https://github.com/Dalexen/LaunchStation/issues">Report a problem</a></div></footer>
 <script>{
-const styles=[['lion','Lion','the Lion theme'],['sequoia','Sequoia','the Sequoia theme and flat icons'],['light','Liquid Glass','the Liquid Glass theme'],['dark','Dark','dark icons'],['clear','Clear','clear icons'],['tinted','Tinted','tinted icons']];
+const styles=[['lion','Lion','the Lion theme'],['sequoia','Sequoia','the Sequoia theme'],['light','Liquid Glass','the Liquid Glass theme'],['dark','Dark','dark icons'],['clear','Clear','clear icons'],['tinted','Tinted','tinted icons']];
 const box=document.querySelector('.styles'),frame=document.querySelector('.frame');
 box.innerHTML=styles.map(([id,name],i)=>`<label><input type="radio" name="style" id="s-${id}" value="${id}"${i?'':' checked'}>${name}</label>`).join('');
 const shots={lion:frame.querySelector('img')};

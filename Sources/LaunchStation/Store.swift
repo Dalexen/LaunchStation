@@ -104,6 +104,8 @@ struct DragState: Equatable {
             ?? URL.applicationSupportDirectory.appending(path: "LaunchStation", directoryHint: .isDirectory)
         packs = PackLibrary(resources: resources, directory: self.directory)
         if let saved: Preferences = load("preferences.json") { preferences = saved }
+        // Version 2.0 came with two packs that later ones don't have.
+        if preferences.theme.pack.hasPrefix("com.launchstation."), packs.pack(preferences.theme.pack) == nil { preferences.theme.pack = IconTheme.matchTheme }
         if var saved: Layout = load("layout.json") { saved.sanitize(); layout = saved }
     }
 

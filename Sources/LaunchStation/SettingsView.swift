@@ -197,6 +197,9 @@ private struct PackSettings: View {
     var body: some View {
         Form {
             Section {
+                if store.packs.packs.isEmpty {
+                    Text("No icon packs yet. Add one, or create a starter pack to make your own.").foregroundStyle(.secondary)
+                }
                 ForEach(store.packs.packs) { installed in
                     HStack(spacing: 10) {
                         PackSamples(store: store, installed: installed)
@@ -206,7 +209,7 @@ private struct PackSettings: View {
                         }
                         Spacer()
                         if store.preferences.theme.packID == installed.id {
-                            Label("In Use", systemImage: "checkmark").foregroundStyle(.secondary)
+                            Button("Stop Using") { store.preferences.theme.pack = IconTheme.appIcons }
                         } else {
                             Button("Use") { store.preferences.theme.pack = installed.id }
                         }

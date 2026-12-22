@@ -713,24 +713,30 @@ struct ThemeControls: View {
     }
 }
 
-/// Chooses the icon pack.
+/// Chooses the icon pack. Hidden until there is one to choose; packs are added in Settings.
 private struct PackPicker: View {
     @Bindable var store: Store
 
     var body: some View {
-        let look = store.preferences.theme.look, packs = store.packs.packs, chosen = store.preferences.theme.pack
-        Picker("Icons", selection: $store.preferences.theme.pack) {
-            Text("Match Theme (\(store.packs.pack(look.packID)?.pack.name ?? "Liquid Glass"))").tag(IconTheme.matchTheme)
-            Text("App Icons").tag(IconTheme.appIcons)
-            Section("Icon Packs") {
-                ForEach(packs) { Text($0.pack.name).tag($0.id) }
-                // Keeps the menu from going blank when the chosen pack has been removed.
-                if chosen != IconTheme.matchTheme, chosen != IconTheme.appIcons, store.packs.pack(chosen) == nil {
-                    Text("Missing pack").tag(chosen)
+        let packs = store.packs.packs, chosen = store.preferences.theme.pack
+        // The themes can bring packs of their own, but none come with the app at the moment.
+        let matched = store.packs.pack(store.preferences.theme.look.packID), themed = Look.allCases.contains { store.packs.pack($0.packID) != nil }
+        if !packs.isEmpty {
+            Picker("Icons", selection: Binding {
+                !themed && chosen == IconTheme.appIcons ? IconTheme.matchTheme : chosen
+            } set: { store.preferences.theme.pack = $0 }) {
+                if themed { Text("Match Theme (\(matched?.pack.name ?? "App Icons"))").tag(IconTheme.matchTheme) }
+                Text("App Icons").tag(themed ? IconTheme.appIcons : IconTheme.matchTheme)
+                Section("Icon Packs") {
+                    ForEach(packs) { Text($0.pack.name).tag($0.id) }
+                    // Keeps the menu from going blank when the chosen pack has been removed.
+                    if chosen != IconTheme.matchTheme, chosen != IconTheme.appIcons, store.packs.pack(chosen) == nil {
+                        Text("Missing pack").tag(chosen)
+                    }
                 }
             }
+            .pickerStyle(.menu)
         }
-        .pickerStyle(.menu)
     }
 }
 

@@ -2,7 +2,7 @@
 
 An icon pack is a folder with a name ending in `.iconpack`. It holds a `pack.json` and any images it uses. No code, no tools to install.
 
-The two packs that come with LaunchStation use this same format, so [they are full examples](../Resources/IconPacks).
+LaunchStation doesn't come with any packs. [Example.iconpack](Example.iconpack) is a small one to look at, with one icon for each material.
 
 ## Quick start
 

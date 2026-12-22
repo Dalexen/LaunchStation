@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "com.example.materials",
+  "name": "Example",
+  "author": "LaunchStation",
+  "about": "One icon for each material.",
+  "style": "skeuomorphic",
+  "others": "original",
+  "icons": [
+    {"apps": ["com.apple.mail"], "glyph": "envelope", "background": ["#7CC0F0", "#2A70C8"], "color": "#FFFFFF", "material": "paper"},
+    {"apps": ["com.apple.iBooksX"], "glyph": "book-open", "background": ["#B9783F", "#7A4A20"], "color": "#FFFFFF", "material": "wood"},
+    {"apps": ["com.apple.clock"], "glyph": "clock", "background": ["#8E9299", "#4C4F55"], "color": "#FFFFFF", "material": "metal"},
+    {"apps": ["com.apple.AddressBook"], "glyph": "contacts", "background": ["#A8743F", "#6E4520"], "color": "#FFF6E8", "material": "leather"},
+    {"apps": ["com.apple.Terminal"], "glyph": "prompt", "background": ["#3A3A3E", "#111113"], "color": "#4CD964", "material": "glass"},
+    {"apps": ["com.apple.Home"], "glyph": "house.svg", "background": ["#FFB340", "#FF8A00"], "color": "#FFFFFF", "material": "gloss"}
+  ]
+}

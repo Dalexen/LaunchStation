@@ -11,8 +11,7 @@ A full-screen app launcher for macOS 26 and later, in place of the Apps app. It 
 - **Pages and folders.** Hold down on an app to start editing. Then drag to rearrange, drop one app on another to make a folder, or hold at the edge to change page.
 - **Four-finger gesture.** Swipe down with four fingers to open, up to close, without setting off Mission Control. Other swipes and pinches can be chosen in Settings.
 - **Three themes.** Liquid Glass, Sequoia (the flat, blurred Launchpad) and Lion (dark linen). The linen is drawn by the app, not copied from Apple.
-- **Icon packs.** Two come with the app: Flat, which goes with Sequoia, and Skeuomorphic, which goes with Lion. Each has 205 icons, 80 for Apple's apps and 125 for popular others. Any other app keeps its own icon, reshaped to fit in.
-- **Make your own.** A pack is a folder with a JSON file and some images. [docs/ICON-PACKS.md](docs/ICON-PACKS.md) explains the format.
+- **Icon packs.** Give any app a new icon. A pack is a folder with a JSON file and some images, and Settings can make you a starter pack. [docs/ICON-PACKS.md](docs/ICON-PACKS.md) explains the format.
 - **A proper entrance.** Icons zoom in from the corners as Launchpad's did. With Reduce Motion on, it just appears.
 - **Icon styles.** Default, Dark, Clear and Tinted, with your own tint color. They work with every icon pack. Without a pack, macOS draws them from the artwork each app ships.
 - **Search.** Start typing. Initials (`fcp`) and partial words work too.
@@ -55,8 +54,6 @@ build/LaunchStation.app/Contents/MacOS/LaunchStation --windowed --data-dir /tmp/
 
 `--system-apps-only` shows only apps that come with macOS. `--log-gestures` logs each recognized gesture. `--no-launch` logs apps instead of opening them. `--demo-backdrop` hides your desktop, for screenshots. `--preview-pack` draws every icon of a pack into one picture.
 
-The built-in packs are written by `scripts/make-packs.py` from one table of apps.
-
 ## How it works
 
 | Part | What it does |
@@ -74,5 +71,3 @@ Your layout is stored in `~/Library/Application Support/LaunchStation`.
 ## License
 
 [MIT](LICENSE), copyright 2026–2027 Noah Williams. Not affiliated with Apple.
-
-The icons in the built-in packs were redrawn for LaunchStation. Many are based on the logo of the app they stand for. App names and logos belong to their owners, who aren't affiliated with this project.

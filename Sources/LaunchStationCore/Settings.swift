@@ -14,7 +14,8 @@ public enum Shade: String, Codable, CaseIterable, Sendable {
 public enum Look: String, Codable, CaseIterable, Sendable {
     case glass, sequoia, linen
 
-    /// The built-in icon pack that matches. Liquid Glass needs none, since macOS draws glass icons itself.
+    /// The built-in icon pack that matches, if the app comes with it. No packs are included at the moment, and
+    /// without one apps keep their own icons.
     public var packID: String? {
         switch self {
         case .glass: nil

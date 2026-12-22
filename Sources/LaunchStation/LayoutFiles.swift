@@ -74,7 +74,7 @@ extension Store {
         } catch { NSAlert(error: error).runModal() }
     }
 
-    /// Moves a pack to the Trash. If it was in use, the icons that match the theme come back.
+    /// Moves a pack to the Trash. If it was in use, the apps' own icons come back.
     func removePack(_ installed: PackLibrary.Installed) {
         do {
             try packs.remove(installed.id)
