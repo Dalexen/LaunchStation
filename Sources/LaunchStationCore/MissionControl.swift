@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 
+/// Recognizes Mission Control from outside. macOS has no public way to ask.
 public enum MissionControl {
     /// Judges from the window list. While Mission Control is open, macOS adds windows as wide as the
     /// screen just below the Dock's own level, 20: a strip for the Spaces and one for everything else.

@@ -1,9 +1,11 @@
 import Foundation
 
+/// The icon styles of iOS. Automatic follows the system between light and dark.
 public enum IconStyle: String, Codable, CaseIterable, Sendable {
     case automatic, light, dark, clear, tinted
 }
 
+/// Light or dark, or whichever the system uses.
 public enum Shade: String, Codable, CaseIterable, Sendable {
     case automatic, light, dark
 }
@@ -13,6 +15,7 @@ public enum Look: String, Codable, CaseIterable, Sendable {
     case glass, sequoia, linen
 }
 
+/// Everything about appearance. Decoding never fails: anything missing or out of range gets its default.
 public struct IconTheme: Codable, Hashable, Sendable {
     public var style: IconStyle = .automatic
     /// Whether clear and tinted icons use a light or dark backdrop.
@@ -37,6 +40,7 @@ public struct IconTheme: Codable, Hashable, Sendable {
     }
 }
 
+/// Slots on a page, kept within a sensible range.
 public struct GridSize: Codable, Hashable, Sendable {
     public static let columnRange = 4...12
     public static let rowRange = 3...8
@@ -56,6 +60,7 @@ public struct GridSize: Codable, Hashable, Sendable {
     }
 }
 
+/// A keyboard shortcut, with the text to show for it.
 public struct Hotkey: Codable, Hashable, Sendable {
     public var keyCode: UInt32
     /// Carbon modifier flags.
@@ -69,6 +74,7 @@ public struct Hotkey: Codable, Hashable, Sendable {
     }
 }
 
+/// All settings. Decoding never fails, so a damaged value costs only itself.
 public struct Preferences: Codable, Equatable, Sendable {
     public var theme = IconTheme()
     public var grid = GridSize()
@@ -95,6 +101,7 @@ public struct Preferences: Codable, Equatable, Sendable {
 }
 
 extension Comparable {
+    /// The nearest value inside the range.
     public func clamped(_ range: ClosedRange<Self>) -> Self {
         min(max(self, range.lowerBound), range.upperBound)
     }

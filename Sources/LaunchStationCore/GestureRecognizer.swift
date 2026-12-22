@@ -1,8 +1,10 @@
 import Foundation
 
+/// A gesture with several fingers.
 public enum TrackpadGesture: String, Codable, CaseIterable, Sendable {
     case swipeDown, swipeUp, swipeLeft, swipeRight, pinchIn, pinchOut
 
+    /// The gesture that undoes this one.
     public var opposite: TrackpadGesture {
         switch self {
         case .swipeDown: .swipeUp
@@ -15,6 +17,7 @@ public enum TrackpadGesture: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// One finger on the trackpad.
 public struct Touch: Sendable, Equatable {
     public var id: Int
     /// 0...1 from the left and from the bottom of the trackpad.
@@ -44,6 +47,7 @@ public struct GestureRecognizer: Sendable {
 
     public init() {}
 
+    /// Takes one frame of touches and returns a gesture at the moment it is recognized. Time is in seconds.
     public mutating func feed(_ touches: [Touch], at time: Double) -> TrackpadGesture? {
         if touches.count <= 1 { blocked = false }
         if touches.count > fingers { blocked = true }

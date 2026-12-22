@@ -17,11 +17,13 @@ public struct GridMetrics: Equatable, Sendable {
         CGSize(width: frame.width / CGFloat(columns), height: frame.height / CGFloat(rows))
     }
 
+    /// Icon size for the cells. Large icons use the room the names would take.
     public func iconSize(large: Bool) -> CGFloat {
         let share: CGFloat = large ? 0.80 : 0.64
         return max(16, min(cell.width * share, cell.height * share, large ? 160 : 128)).rounded()
     }
 
+    /// The middle of a slot. Slots count along rows, from the top left.
     public func center(_ index: Int) -> CGPoint {
         CGPoint(x: frame.minX + (CGFloat(index % columns) + 0.5) * cell.width,
                 y: frame.minY + (CGFloat(index / columns) + 0.5) * cell.height)

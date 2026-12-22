@@ -1,6 +1,7 @@
 import LaunchStationCore
 import SwiftUI
 
+/// How each theme is drawn. The themes themselves are defined in `LaunchStationCore`.
 extension Look {
     var name: String {
         switch self {
@@ -79,6 +80,7 @@ struct LinenBackground: View {
 // MARK: - Surfaces
 
 extension View {
+    /// The search field's background in a theme.
     @ViewBuilder func searchSurface(_ look: Look) -> some View {
         switch look {
         case .glass: glassEffect(.regular, in: Capsule())
@@ -91,6 +93,7 @@ extension View {
         }
     }
 
+    /// The background of an open folder or the Customize panel in a theme.
     @ViewBuilder func panelSurface(_ look: Look, radius: CGFloat, dark: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         switch look {
@@ -105,6 +108,7 @@ extension View {
         }
     }
 
+    /// A toolbar button in a theme.
     @ViewBuilder func chromeButton(_ look: Look, prominent: Bool = false) -> some View {
         switch look {
         case .glass where prominent: buttonStyle(.glassProminent).buttonBorderShape(.capsule)
@@ -114,6 +118,7 @@ extension View {
     }
 }
 
+/// The buttons of the themes without glass.
 struct ClassicButton: ButtonStyle {
     let look: Look
     var prominent = false
@@ -139,6 +144,7 @@ struct ClassicButton: ButtonStyle {
 
 // MARK: - Choosing one
 
+/// A row of small previews for choosing a theme.
 struct LookPicker: View {
     @Bindable var store: Store
 
@@ -162,6 +168,7 @@ struct LookPicker: View {
     }
 }
 
+/// A miniature launcher in one theme.
 private struct LookPreview: View {
     let look: Look
 

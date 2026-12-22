@@ -18,6 +18,7 @@ struct LauncherMetrics: Equatable {
         icon = grid.iconSize(large: preferences.theme.largeIcons)
     }
 
+    /// Columns in an open folder: a little wider than square.
     static func folderColumns(_ count: Int) -> Int { Int((Double(count) * 1.4).squareRoot().rounded(.up)).clamped(3...6) }
 
     /// The open folder's panel and its grid. Icons shrink so any number of apps fits.
@@ -38,6 +39,7 @@ struct LauncherMetrics: Equatable {
 
 // MARK: - Root
 
+/// The whole launcher: background, pages, open folder, dragged item and controls.
 struct LauncherView: View {
     @Bindable var store: Store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -98,6 +100,7 @@ struct LauncherView: View {
         .environment(\.colorScheme, .dark)
     }
 
+    /// Runs the opening animation, or skips it with Reduce Motion.
     private func playOpening() {
         guard !reduceMotion else { store.opening = .done; return }
         store.opening = .waiting
@@ -112,11 +115,13 @@ struct LauncherView: View {
         }
     }
 
+    /// A click on nothing closes what is open, then the launcher itself.
     private func backgroundTapped() {
         guard Date.now.timeIntervalSince(store.lastDragEnd) > 0.15 else { return }
         if !store.stepBack() { store.backgroundClicked() }
     }
 
+    /// The search field, editing buttons and page dots.
     private func chrome(_ metrics: LauncherMetrics) -> some View {
         VStack {
             ZStack {
@@ -183,6 +188,7 @@ struct LauncherView: View {
 }
 
 extension Store {
+    /// What to ask `IconProvider` for to draw an app at a size.
     func iconRequest(_ id: String, size: CGFloat, scale: CGFloat, look: IconLook? = nil) -> IconRequest {
         // Sizes are rounded up so resizing a window reuses renders.
         IconRequest(path: id, stamp: apps[id]?.stamp ?? 0, look: look ?? self.look, pixels: Int((size * scale / 32).rounded(.up)) * 32)
@@ -203,6 +209,7 @@ extension Store {
         return atEdge ? pull * 0.25 : max(-1, min(1, pull))
     }
 
+    /// Turns the page if the swipe went far or fast enough, then lets it settle. Velocity is in pages per second.
     func finishSwipe(velocity: CGFloat) {
         let target = pager.pull + velocity * 0.18
         if target > 0.35 { turnPage(1) } else if target < -0.35 { turnPage(-1) }
@@ -210,6 +217,7 @@ extension Store {
     }
 }
 
+/// One page of the grid.
 struct PageView: View {
     let store: Store
     let metrics: LauncherMetrics
@@ -229,6 +237,7 @@ struct PageView: View {
 
 // MARK: - Items
 
+/// An app or folder with its name, and everything you can do to it.
 struct ItemView: View {
     let store: Store
     let item: LayoutItem
@@ -236,7 +245,8 @@ struct ItemView: View {
     let cell: CGSize
     let showsLabel: Bool
     var isCurrentPage = true
-    @State private var longPressed = false
+    /// When a long press started editing, until the click that ends it has been ignored.
+    @State private var longPressed: Date?
 
     private var title: String {
         switch item {
@@ -265,7 +275,7 @@ struct ItemView: View {
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.6, maximumDistance: 4).onEnded { _ in
                 guard !store.isSearching, !store.isEditing else { return }
                 store.isEditing = true
-                longPressed = true
+                longPressed = .now
             })
             .contextMenu { menu }
             .overlay(alignment: .top) { hideBadge }
@@ -316,9 +326,14 @@ struct ItemView: View {
         }
     }
 
+    /// A click: opens the folder or app, unless it ended a long press or drag.
     private func activate() {
         // Letting go of a long press also presses the button.
-        if longPressed { longPressed = false; return }
+        // Unless it turned into a drag, which releases without a press. Then this is a new click.
+        if let pressed = longPressed {
+            longPressed = nil
+            if store.lastDragEnd < pressed { return }
+        }
         // The page follows the pointer, so a swipe that starts on an app also ends on it.
         guard !store.isPanning, Date.now.timeIntervalSince(store.lastDragEnd) > 0.15 else { return }
         switch item {
@@ -358,6 +373,7 @@ private struct Jiggle: ViewModifier {
     }
 }
 
+/// The icon of an app or folder.
 struct ItemIcon: View {
     let store: Store
     let item: LayoutItem
@@ -371,6 +387,7 @@ struct ItemIcon: View {
     }
 }
 
+/// An app's icon in the current look, drawn in the background.
 struct AppIcon: View {
     let store: Store
     let id: String
@@ -397,6 +414,7 @@ struct AppIcon: View {
     }
 }
 
+/// A folder's tile, showing its first nine apps.
 struct FolderIcon: View {
     let store: Store
     let folder: Folder
@@ -431,6 +449,7 @@ struct FolderIcon: View {
 
 // MARK: - Folder
 
+/// An open folder, with its name to edit.
 private struct FolderOverlay: View {
     let store: Store
     let metrics: LauncherMetrics
@@ -474,6 +493,7 @@ private struct FolderOverlay: View {
         .onDisappear { save(); store.isRenaming = false }
     }
 
+    /// Saves the name, and shows the old one again if it was cleared.
     private func save() {
         store.rename(folder: folder.id, to: name)
         name = store.layout.folder(folder.id)?.name ?? name
@@ -482,6 +502,7 @@ private struct FolderOverlay: View {
 
 // MARK: - Search
 
+/// The search field, which has the keyboard whenever the launcher is open.
 private struct SearchField: View {
     @Bindable var store: Store
     @FocusState private var focused: Bool
@@ -508,6 +529,7 @@ private struct SearchField: View {
     }
 }
 
+/// Matching apps, best first.
 private struct SearchResults: View {
     let store: Store
     let metrics: LauncherMetrics
@@ -537,6 +559,7 @@ private struct SearchResults: View {
 
 // MARK: - Chrome
 
+/// `chromeButton` for the More menu, which can't use the same glass button style.
 private struct MenuChrome: ViewModifier {
     let look: Look
 
@@ -588,6 +611,7 @@ private struct Toolbar: View {
     }
 }
 
+/// One dot for each page.
 private struct PageDots: View {
     let store: Store
 
@@ -610,6 +634,7 @@ private struct PageDots: View {
 
 // MARK: - Customize
 
+/// The panel behind the paintbrush button.
 struct CustomizePanel: View {
     @Bindable var store: Store
 
@@ -685,6 +710,7 @@ struct ThemeControls: View {
         }
     }
 
+    /// The look a style would give, for its preview.
     private func look(_ style: IconStyle) -> IconLook {
         var theme = store.preferences.theme
         theme.style = style
@@ -692,6 +718,7 @@ struct ThemeControls: View {
     }
 }
 
+/// A slider drawn over the colors it chooses from.
 private struct ColorSlider: View {
     let label: String
     @Binding var value: Double

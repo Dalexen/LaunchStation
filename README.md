@@ -61,6 +61,8 @@ build/LaunchStation.app/Contents/MacOS/LaunchStation --windowed --data-dir /tmp/
 | `IconBridge` | Calls two private macOS frameworks: IconServices for themed icons, MultitouchSupport for the trackpad. |
 | `LaunchStation` | The SwiftUI and AppKit app. |
 
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts work together.
+
 The private frameworks are looked up at run time. If a macOS update removes them, icons fall back to filters and the gesture stops working, but the app still runs. Because of them, LaunchStation can't be on the Mac App Store.
 
 Your layout is stored in `~/Library/Application Support/LaunchStation`.

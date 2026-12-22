@@ -4,11 +4,13 @@ import Foundation
 public struct LayoutDocument: Codable, Sendable {
     public static let formatID = "launchstation.layout"
 
+    /// Enough about an app to find it on another Mac.
     public struct AppInfo: Codable, Sendable {
         public var name: String
         public var bundleID: String?
     }
 
+    /// Why a file can't be imported.
     public enum ImportError: LocalizedError, Equatable {
         case notALayout, newerVersion
 
@@ -36,12 +38,14 @@ public struct LayoutDocument: Codable, Sendable {
             .map { ($0.id, AppInfo(name: $0.name, bundleID: $0.bundleID)) })
     }
 
+    /// The file's contents, as readable JSON.
     public func encoded() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(self)
     }
 
+    /// Reads a file, checking its format and version before the rest.
     public static func decode(_ data: Data) throws -> LayoutDocument {
         struct Header: Decodable { var format: String; var version: Int }
         guard let header = try? JSONDecoder().decode(Header.self, from: data), header.format == formatID else {

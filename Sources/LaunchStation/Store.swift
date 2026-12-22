@@ -9,12 +9,14 @@ import Observation
     /// The swipe has ended and the page should glide into place.
     @ObservationIgnored private(set) var isSettling = false
 
+    /// Ends a swipe and lets the page glide into place.
     func settle() {
         pull = 0
         isSettling = true
     }
 }
 
+/// Ticks 30 times a second while editing, to make the icons jiggle.
 @MainActor @Observable final class JiggleClock {
     private(set) var time = 0.0
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -32,6 +34,7 @@ import Observation
     }
 }
 
+/// The item being dragged.
 struct DragState: Equatable {
     var item: LayoutItem
     /// Pointer position in the launcher.
@@ -40,6 +43,9 @@ struct DragState: Equatable {
     var folderID: String?
 }
 
+/// The launcher's state: what is installed, how it is arranged, and what is on screen.
+///
+/// Views read it and call its methods. It never touches windows; `LauncherController` does that.
 @MainActor @Observable final class Store {
     // Saved
     private(set) var layout = Layout()
@@ -86,6 +92,8 @@ struct DragState: Equatable {
     @ObservationIgnored var onPreferencesChanged: (Preferences) -> Void = { _ in }
     @ObservationIgnored private var resized: (source: Layout, result: Layout)?
     @ObservationIgnored private var watcher: FolderWatcher?
+    /// Counts scans, so a slow one can't overwrite the result of a later one.
+    @ObservationIgnored private var scan = 0
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored let directory: URL
 
@@ -104,14 +112,17 @@ struct DragState: Equatable {
     var isSearching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
     var openFolder: Folder? { openFolderID.flatMap { shown.folder($0) } }
 
+    /// An app's name, or its file name if it isn't installed any more.
     func name(_ id: String) -> String {
         apps[id]?.name ?? ((id as NSString).lastPathComponent as NSString).deletingPathExtension
     }
 
     // MARK: Files
 
+    /// A file in the data folder.
     private func url(_ name: String) -> URL { directory.appending(path: name) }
 
+    /// Reads a saved file. Returns nil if there is none or it can't be read.
     private func load<T: Decodable>(_ name: String) -> T? {
         guard let data = try? Data(contentsOf: url(name)) else { return nil }
         do { return try JSONDecoder().decode(T.self, from: data) } catch {
@@ -124,6 +135,7 @@ struct DragState: Equatable {
         }
     }
 
+    /// Saves shortly, so a burst of changes is written once.
     private func scheduleSave() {
         saveTask?.cancel()
         saveTask = Task { [weak self] in
@@ -133,6 +145,7 @@ struct DragState: Equatable {
         }
     }
 
+    /// Writes the layout and settings to disk.
     func saveNow() {
         saveTask?.cancel()
         let encoder = JSONEncoder()
@@ -146,6 +159,7 @@ struct DragState: Equatable {
         }
     }
 
+    /// Refits the layout to a new grid, saves, and tells the rest of the app.
     private func preferencesChanged(from old: Preferences) {
         if preferences.grid != old.grid {
             // Refit from the layout as it was before resizing began, so trying a smaller grid and
@@ -163,6 +177,7 @@ struct DragState: Equatable {
 
     // MARK: Apps
 
+    /// Finds the installed apps, then keeps watching for changes.
     func start() {
         refresh()
         watcher = FolderWatcher(paths: AppScanner.roots) { [weak self] in
@@ -170,15 +185,21 @@ struct DragState: Equatable {
         }
     }
 
+    /// Looks for installed apps again.
     func refresh() {
+        scan += 1
+        let current = scan
         Task {
             let found = await Task.detached(priority: .userInitiated) { AppScanner.scan() }.value
             // Rearranging under someone's pointer would drop the item in the wrong place.
             while drag != nil { try? await Task.sleep(for: .milliseconds(300)) }
+            // A newer scan has started, and this one may have missed what set it off.
+            guard current == scan else { return }
             update(installed: found)
         }
     }
 
+    /// Matches the layout to the apps that were found. An empty list is taken for a failed scan and ignored.
     func update(installed found: [AppRecord]) {
         guard !found.isEmpty else { return }
         apps = Dictionary(uniqueKeysWithValues: found.map { ($0.id, $0) })
@@ -193,6 +214,7 @@ struct DragState: Equatable {
         runSearch()
     }
 
+    /// Makes a layout current and saves it if it changed.
     private func commit(_ next: Layout) {
         if next != layout { layout = next; scheduleSave() }
         clampPage()
@@ -202,8 +224,10 @@ struct DragState: Equatable {
     /// Replaces the layout outright, for tests.
     func importForTest(_ next: Layout) { commit(next) }
 
+    /// Keeps the page number within the pages there are.
     private func clampPage() { page = min(max(0, page), pageCount - 1) }
 
+    /// Opens an app and closes the launcher. Ignored right after a drag, whose release can look like a click.
     func launch(_ id: String) {
         guard Date.now.timeIntervalSince(lastDragEnd) > 0.15 else { return }
         open(id)
@@ -219,6 +243,7 @@ struct DragState: Equatable {
         }
     }
 
+    /// Shows an app in Finder.
     func reveal(_ id: String) {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: id)])
         onDismiss()
@@ -226,28 +251,37 @@ struct DragState: Equatable {
 
     // MARK: Edits
 
+    /// Changes a copy of the layout, then commits it in one go.
     private func edit(_ change: (inout Layout) -> Void) {
         var next = layout
         change(&next)
         commit(next)
     }
 
+    /// Takes an app off the grid without uninstalling it.
     func hide(_ id: String) { edit { $0.hide(app: id, capacity: capacity) }; runSearch() }
+    /// Puts a hidden app back where it was.
     func unhide(_ id: String) { edit { $0.unhide(app: id, capacity: capacity) }; runSearch() }
-    func unhideAll() { for id in layout.hidden { unhide(id) } }
+    /// Last hidden goes back first, or neighbors would swap places.
+    func unhideAll() { for id in layout.hidden.reversed() { unhide(id) } }
+    /// Renames a folder. Blank names are ignored.
     func rename(folder id: String, to name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         edit { $0.update(folder: id) { $0.name = name } }
     }
+    /// Puts a folder's apps back on the page.
     func ungroup(_ id: String) { openFolderID = nil; edit { $0.ungroup(folder: id, capacity: capacity) } }
+    /// Sorts everything by name. Folders and hidden apps are kept.
     func sortByName() { edit { $0.sortByName(apps.mapValues(\.name), capacity: capacity) }; page = 0 }
+    /// Starts over: alphabetical, no folders of your own, nothing hidden.
     func resetLayout() {
         edit { $0 = .initial(for: Array(apps.values), capacity: capacity) }
         page = 0
         runSearch()
     }
 
+    /// The contents of a layout file.
     func exportData() throws -> Data {
         try LayoutDocument(layout: layout, installed: Array(apps.values), grid: preferences.grid, theme: preferences.theme).encoded()
     }
@@ -268,6 +302,7 @@ struct DragState: Equatable {
 
     // MARK: Search
 
+    /// Updates the results and selects the best one.
     private func runSearch() {
         let hidden = Set(layout.hidden)
         let pool = preferences.searchHidden ? Array(apps.values) : apps.values.filter { !hidden.contains($0.id) }
@@ -282,6 +317,7 @@ struct DragState: Equatable {
 
     // MARK: Showing
 
+    /// Puts everything back to how the launcher should look when it opens.
     func willShow() {
         query = ""
         openFolderID = nil
@@ -306,15 +342,19 @@ struct DragState: Equatable {
         return false
     }
 
+    /// Moves by whole pages. Does nothing while a folder or search covers the grid.
     func turnPage(_ delta: Int) {
+        guard openFolderID == nil, !isSearching else { return }
         page = min(max(0, page + delta), pageCount - 1)
         selection = nil
     }
 
     // MARK: Keyboard
 
+    /// An arrow key.
     enum Direction { case left, right, up, down }
 
+    /// Moves the keyboard selection through whatever is showing: results, a folder or the grid.
     func moveSelection(_ direction: Direction, folderColumns: Int) {
         if isSearching {
             step(direction, in: results.map(\.id), columns: preferences.grid.columns)
@@ -341,6 +381,7 @@ struct DragState: Equatable {
         }
     }
 
+    /// Moves the selection within one list laid out in columns.
     private func step(_ direction: Direction, in items: [String], columns: Int) {
         guard !items.isEmpty else { return }
         guard let current = selection.flatMap(items.firstIndex(of:)) else { selection = items[0]; return }
@@ -353,6 +394,7 @@ struct DragState: Equatable {
         if items.indices.contains(next) { selection = items[next] }
     }
 
+    /// Opens the selected app or folder.
     func activateSelection() {
         guard let selection else { return }
         if selection.hasPrefix("folder:") {
@@ -365,6 +407,7 @@ struct DragState: Equatable {
 
     // MARK: Dragging
 
+    /// Picks up an item, from the grid or from inside a folder.
     func beginDrag(_ item: LayoutItem, folderID: String? = nil, at point: CGPoint) {
         selection = nil
         if let folderID {
@@ -378,6 +421,8 @@ struct DragState: Equatable {
         }
     }
 
+    /// Follows the pointer over the grid. Pausing over an edge turns the page, over the middle of an app
+    /// makes a folder, and anywhere else moves the item there.
     func dragOverGrid(at point: CGPoint, grid: GridMetrics, iconSize: CGFloat, width: CGFloat) {
         guard drag != nil, let base else { return }
         drag?.location = point
@@ -419,6 +464,7 @@ struct DragState: Equatable {
         }
     }
 
+    /// Follows the pointer inside an open folder. Pausing outside its panel takes the app out.
     func dragOverFolder(at point: CGPoint, grid: GridMetrics, panel: CGRect) {
         guard let state = drag, let folderID = state.folderID, case .app(let id) = state.item else { return }
         drag?.location = point
@@ -442,6 +488,7 @@ struct DragState: Equatable {
         }
     }
 
+    /// Drops the item and saves the result.
     func endDrag() {
         guard let state = drag else { return }
         cancelDwell()
@@ -465,6 +512,7 @@ struct DragState: Equatable {
         if let newFolder { openFolderID = newFolder }
     }
 
+    /// Puts everything back as it was before the drag.
     func cancelDrag() {
         guard drag != nil else { return }
         cancelDwell()
@@ -472,6 +520,7 @@ struct DragState: Equatable {
         clampPage()
     }
 
+    /// Forgets the drag.
     private func clearDrag() {
         drag = nil
         preview = nil
@@ -493,6 +542,7 @@ struct DragState: Equatable {
         })
     }
 
+    /// The pointer moved on before the pause was up.
     private func cancelDwell() {
         dwell?.task.cancel()
         dwell = nil

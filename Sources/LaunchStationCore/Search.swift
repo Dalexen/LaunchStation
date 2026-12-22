@@ -1,6 +1,8 @@
 import Foundation
 
+/// Ranks apps against what was typed.
 public enum AppSearch {
+    /// Text without case, accents or width differences.
     static func fold(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
     }
@@ -18,6 +20,7 @@ public enum AppSearch {
         .map(\.0)
     }
 
+    /// How well a name matches, or nil. Exact beats prefix, then word starts, initials, anywhere, and scattered letters.
     static func score(_ needle: String, _ name: String) -> Int? {
         let hay = fold(name)
         if hay == needle { return 1000 }

@@ -181,6 +181,23 @@ private func text(_ layout: Layout) -> [String] {
         #expect(layout.hidden == ["d"])
     }
 
+    @Test func neighborsThatVanishTogetherComeBackInOrder() {
+        let all = "abcdef".map { AppRecord(id: String($0), name: String($0)) }
+        var layout = Layout(pages: [all.map { .app($0.id) }])
+        layout.reconcile(installed: all.filter { !["b", "c", "e"].contains($0.id) }, capacity: 12)
+        #expect(layout.pages[0].map(\.id) == ["app:a", "app:d", "app:f"])
+        layout.reconcile(installed: all, capacity: 12)
+        #expect(layout.pages[0].flatMap(\.appIDs).joined() == "abcdef")
+    }
+
+    @Test func folderNeighborsThatVanishTogetherComeBackInOrder() {
+        let all = "abcdef".map { AppRecord(id: String($0), name: String($0)) }
+        var layout = Layout(pages: [[.folder(Folder(id: "f", name: "F", apps: all.map(\.id)))]])
+        layout.reconcile(installed: all.filter { !["b", "c"].contains($0.id) }, capacity: 12)
+        layout.reconcile(installed: all, capacity: 12)
+        #expect(layout.folder("f")?.apps.joined() == "abcdef")
+    }
+
     @Test func damagedPreferencesFallBack() throws {
         let json = #"{"grid":{"columns":900,"rows":-4},"theme":{"style":"sparkly","hue":7},"gesture":"wave"}"#
         let prefs = try JSONDecoder().decode(Preferences.self, from: Data(json.utf8))

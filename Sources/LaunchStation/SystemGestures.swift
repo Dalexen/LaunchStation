@@ -30,6 +30,7 @@ import LaunchStationCore
         }
     }
 
+    /// Creates the event tap if it is allowed and missing, and switches it on.
     private func start() {
         if tap == nil, Self.isAllowed {
             tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
@@ -45,11 +46,13 @@ import LaunchStationCore
         if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
     }
 
+    /// Switches the tap off, unless a swipe is still being dropped.
     private func stopIfIdle() {
         guard let tap, !filter.isBlocking, !filter.isDropping else { return }
         CGEvent.tapEnable(tap: tap, enable: false)
     }
 
+    /// Decides about one event. True keeps it from the Dock.
     private func shouldDrop(kind: UInt32, phase: Int64) -> Bool {
         guard kind == Self.dockSwipe else {
             // macOS switches a tap off if it once responds slowly.
@@ -67,7 +70,11 @@ import LaunchStationCore
 @MainActor final class MissionControlWatcher {
     private var observer: AXObserver?
     private var dock: pid_t = 0
-    private var announcedOpen = false
+    /// When the Dock said it opened, or nil once it says it closed.
+    private var announced: Date?
+    /// How long to believe the Dock when the window list disagrees. If a closing message ever went
+    /// missing, the gesture would otherwise stop working for good.
+    private static let trust: TimeInterval = 30
 
     /// The Dock announces both to assistive apps, if LaunchStation has the Accessibility permission.
     func start() {
@@ -77,7 +84,7 @@ import LaunchStationCore
         let result = AXObserverCreate(pid, { _, _, name, context in
             let open = name as String != "AXExposeExit"
             let watcher = Unmanaged<MissionControlWatcher>.fromOpaque(context!).takeUnretainedValue()
-            MainActor.assumeIsolated { watcher.announcedOpen = open }
+            MainActor.assumeIsolated { watcher.announced = open ? .now : nil }
         }, &created)
         guard result == .success, let created else { return }
         let element = AXUIElementCreateApplication(pid)
@@ -87,13 +94,13 @@ import LaunchStationCore
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
         observer = created
         dock = pid
-        announcedOpen = false
+        announced = nil
     }
 
     var isOpen: Bool {
         // The Dock restarts now and then, and permission can arrive while the app is running.
         start()
-        if announcedOpen { return true }
+        if let announced, Date.now.timeIntervalSince(announced) < Self.trust { return true }
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
         return MissionControl.isOpen(windows: windows, screens: NSScreen.screens.map(\.frame.size))
     }

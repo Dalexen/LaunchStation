@@ -19,6 +19,7 @@ public struct AppRecord: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// A named group of apps on a page. Folders don't nest.
 public struct Folder: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var name: String
@@ -31,6 +32,7 @@ public struct Folder: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// What can sit in one slot of a page.
 public enum LayoutItem: Codable, Hashable, Identifiable, Sendable {
     case app(String)
     case folder(Folder)
@@ -42,6 +44,7 @@ public enum LayoutItem: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
+    /// The app itself, or every app in the folder.
     public var appIDs: [String] {
         switch self {
         case .app(let id): [id]
@@ -59,14 +62,22 @@ public struct Slot: Codable, Hashable, Sendable {
     public var page: Int
     public var index: Int
     public var folderID: String?
+    /// Counts up with each removal. Apps go back last out, first in, because each slot was measured
+    /// after the earlier ones had closed up. Missing in layouts saved before 1.1.1.
+    public var serial: Int?
 
-    public init(page: Int, index: Int, folderID: String? = nil) {
+    public init(page: Int, index: Int, folderID: String? = nil, serial: Int? = nil) {
         self.page = page
         self.index = index
         self.folderID = folderID
+        self.serial = serial
     }
 }
 
+/// Which app is where: pages of items, plus the hidden apps.
+///
+/// A value type with no knowledge of the screen. After each change, `normalize` restores the rules: no page over
+/// capacity, no empty pages or folders.
 public struct Layout: Codable, Equatable, Sendable {
     public var pages: [[LayoutItem]]
     public var hidden: [String]
@@ -82,6 +93,7 @@ public struct Layout: Codable, Equatable, Sendable {
 
     public var placedApps: [String] { pages.flatMap { $0.flatMap(\.appIDs) } }
 
+    /// Where an item is. Apps inside folders aren't items of their own.
     public func position(ofItem id: String) -> (page: Int, index: Int)? {
         for (page, items) in pages.enumerated() {
             if let index = items.firstIndex(where: { $0.id == id }) { return (page, index) }
@@ -89,6 +101,7 @@ public struct Layout: Codable, Equatable, Sendable {
         return nil
     }
 
+    /// The folder with this ID.
     public func folder(_ id: String) -> Folder? {
         for case .folder(let folder) in pages.joined() where folder.id == id { return folder }
         return nil
@@ -110,6 +123,7 @@ public struct Layout: Codable, Equatable, Sendable {
         return layout
     }
 
+    /// Finder's order, with the path to settle ties.
     static func byName(_ a: AppRecord, _ b: AppRecord) -> Bool {
         let order = a.name.localizedStandardCompare(b.name)
         return order == .orderedSame ? a.id < b.id : order == .orderedAscending
@@ -164,7 +178,10 @@ public struct Layout: Codable, Equatable, Sendable {
         let known = Set(placedApps).union(hidden)
         let missing = installed.filter { !known.contains($0.id) }
         let returning = missing.compactMap { app in slots[app.id].map { (app.id, $0) } }
-            .sorted { ($0.1.page, $0.1.index) < ($1.1.page, $1.1.index) }
+            .sorted { a, b in
+                let (x, y) = (a.1.serial ?? -1, b.1.serial ?? -1)
+                return x != y ? x > y : (a.1.page, a.1.index) < (b.1.page, b.1.index)
+            }
         for (id, slot) in returning { restore(app: id, to: slot) }
         for app in missing.sorted(by: Self.byName) where slots[app.id] == nil {
             append(.app(app.id), capacity: capacity)
@@ -173,6 +190,7 @@ public struct Layout: Codable, Equatable, Sendable {
         normalize(capacity: capacity)
     }
 
+    /// Adds an item after everything else.
     private mutating func append(_ item: LayoutItem, capacity: Int) {
         if let last = pages.indices.last, pages[last].count < capacity {
             pages[last].append(item)
@@ -183,16 +201,17 @@ public struct Layout: Codable, Equatable, Sendable {
 
     /// Takes an app out of the grid or its folder, remembering where it was.
     mutating func remove(app id: String) {
+        let serial = (slots.values.compactMap(\.serial).max() ?? 0) + 1
         for page in pages.indices {
             for index in pages[page].indices {
                 switch pages[page][index] {
                 case .app(id):
-                    slots[id] = Slot(page: page, index: index)
+                    slots[id] = Slot(page: page, index: index, serial: serial)
                     pages[page].remove(at: index)
                     return
                 case .folder(var folder):
                     guard let inner = folder.apps.firstIndex(of: id) else { continue }
-                    slots[id] = Slot(page: page, index: inner, folderID: folder.id)
+                    slots[id] = Slot(page: page, index: inner, folderID: folder.id, serial: serial)
                     folder.apps.remove(at: inner)
                     pages[page][index] = .folder(folder)
                     return
@@ -203,6 +222,7 @@ public struct Layout: Codable, Equatable, Sendable {
         }
     }
 
+    /// Puts an app back in its slot, or as near as the pages now allow.
     mutating func restore(app id: String, to slot: Slot) {
         if let folderID = slot.folderID, var folder = folder(folderID),
            let at = position(ofItem: "folder:" + folderID) {
@@ -219,6 +239,7 @@ public struct Layout: Codable, Equatable, Sendable {
 
     // MARK: Hiding
 
+    /// Takes an app off the pages and remembers where it was.
     public mutating func hide(app id: String, capacity: Int) {
         guard !hidden.contains(id) else { return }
         remove(app: id)
@@ -226,6 +247,7 @@ public struct Layout: Codable, Equatable, Sendable {
         normalize(capacity: capacity)
     }
 
+    /// Puts a hidden app back.
     public mutating func unhide(app id: String, capacity: Int) {
         guard let index = hidden.firstIndex(of: id) else { return }
         hidden.remove(at: index)
@@ -289,6 +311,7 @@ public struct Layout: Codable, Equatable, Sendable {
         return copy
     }
 
+    /// Changes a folder in place. Its ID can't change.
     public mutating func update(folder id: String, _ change: (inout Folder) -> Void) {
         guard let at = position(ofItem: "folder:" + id), var folder = folder(id) else { return }
         change(&folder)

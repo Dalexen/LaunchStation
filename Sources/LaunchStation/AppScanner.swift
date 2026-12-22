@@ -1,7 +1,9 @@
 import Foundation
 import LaunchStationCore
 
+/// Finds installed apps by walking the folders macOS keeps them in.
 enum AppScanner {
+    /// Folders to search. Safari really lives in a cryptex, a separately updated part of the system.
     static var roots: [String] {
         var roots = ["/System/Applications", "/System/Cryptexes/App/System/Applications"]
         if !Options.current.systemAppsOnly {
@@ -10,6 +12,7 @@ enum AppScanner {
         return roots
     }
 
+    /// Reads every root from disk. Slow enough to belong off the main thread.
     static func scan() -> [AppRecord] {
         var found: [AppRecord] = [], paths = Set<String>()
         for root in roots { walk(URL(fileURLWithPath: root, isDirectory: true), depth: 0, into: &found, seen: &paths) }
@@ -32,6 +35,7 @@ enum AppScanner {
         }
     }
 
+    /// Collects apps in a folder and up to three levels below it, without following links or looking inside apps.
     private static func walk(_ directory: URL, depth: Int, into found: inout [AppRecord], seen: inout Set<String>) {
         let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .isHiddenKey]
         guard let entries = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys) else { return }
@@ -47,6 +51,7 @@ enum AppScanner {
         }
     }
 
+    /// Reads one app, or returns nil if the bundle is broken or still being copied.
     private static func record(for url: URL) -> AppRecord? {
         let plist = url.appendingPathComponent("Contents/Info.plist")
         // Bundle caches its Info.plist for the life of the process, so read the file to notice updates.

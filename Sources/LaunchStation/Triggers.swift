@@ -81,6 +81,7 @@ import LaunchStationCore
         }
     }
 
+    /// Reconnects to the trackpads once the hardware has settled.
     private func restartSoon() {
         restart?.cancel()
         restart = Task {
@@ -89,6 +90,7 @@ import LaunchStationCore
         }
     }
 
+    /// Notices trackpads being connected.
     private func watchDevices() {
         guard let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
         self.port = port

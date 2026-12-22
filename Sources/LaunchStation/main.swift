@@ -2,6 +2,7 @@ import AppKit
 import LaunchStationCore
 import SwiftUI
 
+/// Connects the parts: menu bar item, shortcut, gesture, launcher and Settings.
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = Store()
     private lazy var launcher = LauncherController(store: store)
@@ -52,6 +53,7 @@ import SwiftUI
     private var lastHotkey: Hotkey?
     private let missionControl = MissionControlWatcher()
 
+    /// Puts changed settings into effect.
     private func apply(_ preferences: Preferences) {
         gestures?.isEnabled = preferences.gestureEnabled
         if preferences.hotkey != lastHotkey {
@@ -61,6 +63,7 @@ import SwiftUI
         launcher.modeChanged()
     }
 
+    /// The chosen gesture opens the launcher and its opposite closes it.
     private func recognized(_ gesture: TrackpadGesture) {
         if gesture == store.preferences.gesture {
             // That swipe is meant for Mission Control, which closes with it.
@@ -79,6 +82,7 @@ import SwiftUI
 
     @objc private func openLauncher() { launcher.show() }
 
+    /// Opens Settings, closing a full-screen launcher that would cover it.
     @objc private func showSettings() {
         store.onDismiss()
         if settingsWindow == nil {

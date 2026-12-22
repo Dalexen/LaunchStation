@@ -3,6 +3,7 @@ import LaunchStationCore
 import ServiceManagement
 import SwiftUI
 
+/// The Settings window.
 struct SettingsView: View {
     @Bindable var store: Store
     let hotkeys: HotkeyCenter
@@ -22,6 +23,7 @@ struct SettingsView: View {
     }
 }
 
+/// Opening at login, the shortcut and window mode.
 private struct GeneralSettings: View {
     @Bindable var store: Store
     let hotkeys: HotkeyCenter
@@ -48,6 +50,7 @@ private struct GeneralSettings: View {
         .formStyle(.grouped)
     }
 
+    /// Registers or removes the login item, then shows what macOS made of it.
     private func setLogin(_ on: Bool) {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
@@ -57,6 +60,7 @@ private struct GeneralSettings: View {
     }
 }
 
+/// A button that records the next key press as the shortcut.
 private struct HotkeyRecorder: View {
     @Bindable var store: Store
     let hotkeys: HotkeyCenter
@@ -77,8 +81,11 @@ private struct HotkeyRecorder: View {
             if let problem { Text(problem).font(.callout).foregroundStyle(.red) }
         }
         .onDisappear(perform: stop)
+        // Closing the window doesn't make its content disappear, and recording swallows every key.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }
     }
 
+    /// Listens for the next key press.
     private func start() {
         problem = nil
         // Otherwise pressing the current shortcut opens the launcher instead of being recorded.
@@ -100,6 +107,7 @@ private struct HotkeyRecorder: View {
         }
     }
 
+    /// Stops listening and puts the saved shortcut back to work.
     private func stop() {
         guard let monitor else { return }
         NSEvent.removeMonitor(monitor)
@@ -108,6 +116,7 @@ private struct HotkeyRecorder: View {
     }
 }
 
+/// Choosing the gesture, with warnings about what macOS does with it.
 private struct GestureSettings: View {
     @Bindable var store: Store
     @State private var isAllowed = SystemGestureBlocker.isAllowed
@@ -149,6 +158,7 @@ private struct GestureSettings: View {
     }
 }
 
+/// The hidden apps, each with a way back.
 private struct HiddenSettings: View {
     @Bindable var store: Store
 
@@ -179,6 +189,7 @@ private struct HiddenSettings: View {
     }
 }
 
+/// Grid size, backup and reset.
 private struct LayoutSettings: View {
     @Bindable var store: Store
 

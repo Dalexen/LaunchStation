@@ -2,6 +2,7 @@ import AppKit
 import LaunchStationCore
 import SwiftUI
 
+/// A borderless panel that takes the keyboard.
 private final class LauncherPanel: NSPanel {
     // Borderless windows refuse keyboard focus by default, and search needs it.
     override var canBecomeKey: Bool { true }
@@ -42,8 +43,10 @@ private final class LauncherPanel: NSPanel {
     /// `--windowed` always wins, so a test run can't cover the screen.
     var isWindowed: Bool { Options.current.windowed || store.preferences.windowed }
 
+    /// Opens the launcher, or closes it if it is open.
     func toggle() { store.isShown ? hide() : show() }
 
+    /// Opens the launcher on the screen with the pointer. Does nothing but come forward if it is open.
     func show() {
         guard !store.isShown else { window?.makeKeyAndOrderFront(nil); return }
         if window == nil || windowIsFullScreen == isWindowed { makeWindow() }
@@ -65,6 +68,7 @@ private final class LauncherPanel: NSPanel {
         installMonitor()
     }
 
+    /// Saves and closes the launcher. The app keeps running in the menu bar.
     func hide() {
         guard store.isShown else { return }
         store.cancelDrag()
@@ -108,6 +112,7 @@ private final class LauncherPanel: NSPanel {
         if wasShown { show() }
     }
 
+    /// Builds the full-screen panel or the test window, whichever the settings call for.
     private func makeWindow() {
         window?.orderOut(nil)
         let fullScreen = !isWindowed
@@ -177,6 +182,7 @@ private final class LauncherPanel: NSPanel {
 
     // MARK: Events
 
+    /// Sees keys and scrolling before the search field does. Only installed while the launcher is open.
     private func installMonitor() {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel]) { [weak self] event in
@@ -187,11 +193,13 @@ private final class LauncherPanel: NSPanel {
         }
     }
 
+    /// Undoes `installMonitor`.
     private func removeMonitor() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
     }
 
+    /// What Escape does: closes the innermost thing that is open.
     private func stepBackOrHide() { if !store.stepBack() { hide() } }
 
     /// Returns true when the key was used.
@@ -225,8 +233,13 @@ private final class LauncherPanel: NSPanel {
         return true
     }
 
+    /// Turns pages with a trackpad or wheel. Returns true when the event was used.
     private func scroll(_ event: NSEvent) -> Bool {
-        guard !store.isSearching, !store.isCustomizing, store.openFolderID == nil, store.drag == nil else { return false }
+        guard !store.isSearching, !store.isCustomizing, store.openFolderID == nil, store.drag == nil else {
+            // Something opened in the middle of a swipe. Without this the page would stay half turned.
+            if swiping { swiping = false; store.pager.settle() }
+            return false
+        }
         guard let width = window?.frame.width, width > 0 else { return false }
         // A mouse wheel has no phases: turn one page per notch, but not per event.
         if event.phase.isEmpty && event.momentumPhase.isEmpty {

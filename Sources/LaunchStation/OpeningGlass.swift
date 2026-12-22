@@ -1,6 +1,7 @@
 import LaunchStationCore
 import SwiftUI
 
+/// Where the opening animation is: about to start, running, or over.
 enum Opening { case waiting, spreading, done }
 
 /// A sheet of glass that starts at the edges of the screen and zooms in until it closes over the
@@ -75,6 +76,7 @@ struct OpeningGlass: View, Animatable {
     static let margin: CGFloat = 110
     private static var cached: (size: CGSize, image: CGImage)?
 
+    /// The drawing for a screen size, made on first use.
     static func image(for size: CGSize) -> CGImage {
         if let cached, cached.size == size { return cached.image }
         let renderer = ImageRenderer(content: Drawing(size: size))
@@ -84,6 +86,7 @@ struct OpeningGlass: View, Animatable {
         return image
     }
 
+    /// The glow and rainbow, blurred. Too slow to draw for every frame.
     private struct Drawing: View {
         let size: CGSize
 

@@ -12,6 +12,7 @@ struct PageStrip: NSViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: PageStripView, context: Context) -> CGSize? { metrics.size }
 }
 
+/// Moves one hosting view that holds every page.
 final class PageStripView: NSView {
     private let store: Store
     private let host: NSHostingView<Pages>
@@ -49,6 +50,7 @@ final class PageStripView: NSView {
         }
     }
 
+    /// Puts the strip where the current page and swipe say, sliding there after a page turn.
     private func place(animated: Bool) {
         let width = metrics.size.width
         let target = CGRect(x: -(CGFloat(store.page) + store.pager.pull) * width, y: 0,

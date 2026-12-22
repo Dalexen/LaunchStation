@@ -36,6 +36,20 @@ import Testing
         #expect(store.drag == nil)
     }
 
+    @Test func unhidingAllRestoresTheOriginalOrder() {
+        let store = makeStore("abcdef")
+        for id in ["b", "c", "e"] { store.hide(id) }
+        store.unhideAll()
+        #expect(text(store.layout) == ["abcdef"])
+    }
+
+    @Test func pageKeysLeaveTheGridAloneBehindAFolder() {
+        let store = makeStore()
+        store.openFolderID = "any"
+        store.turnPage(1)
+        #expect(store.page == 0)
+    }
+
     @Test func hoverReordersLive() async {
         let store = makeStore()
         store.beginDrag(.app("a"), at: grid.center(0))

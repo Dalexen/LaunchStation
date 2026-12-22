@@ -8,6 +8,7 @@ extension Store {
         NSApp.activate()
     }
 
+    /// Asks where to save, then writes the layout file.
     func exportLayout() {
         prepareForPanel()
         let panel = NSSavePanel()
@@ -17,6 +18,7 @@ extension Store {
         do { try exportData().write(to: url, options: .atomic) } catch { NSAlert(error: error).runModal() }
     }
 
+    /// Asks for a layout file and replaces the current layout, keeping a copy of the old one.
     func importLayout() {
         prepareForPanel()
         let panel = NSOpenPanel()
@@ -42,6 +44,7 @@ extension Store {
         } catch { NSAlert(error: error).runModal() }
     }
 
+    /// Resets the layout if the user agrees.
     func confirmReset() {
         prepareForPanel()
         let alert = NSAlert()

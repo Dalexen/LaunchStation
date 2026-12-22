@@ -5,6 +5,7 @@ import LaunchStationCore
 
 /// How an icon is drawn, once "automatic" is settled.
 struct IconLook: Hashable {
+    /// What happens to the artwork's colors.
     enum Kind: Hashable { case color, clear, tinted(hue: Double, saturation: Double, brightness: Double) }
     var kind: Kind
     var dark: Bool
@@ -33,8 +34,10 @@ struct IconLook: Hashable {
     }
 }
 
+/// Everything that decides what an icon looks like, so it doubles as the cache key.
 struct IconRequest: Hashable {
     var path: String
+    /// Changes when the app is updated, so its old icon isn't reused.
     var stamp: Double
     var look: IconLook
     /// Pixels per side.
@@ -45,6 +48,7 @@ struct IconRequest: Hashable {
 final class IconProvider: @unchecked Sendable {
     static let shared = IconProvider()
 
+    /// `NSCache` needs an object for a key.
     private final class Key: NSObject {
         let request: IconRequest
         init(_ request: IconRequest) { self.request = request }
@@ -62,17 +66,20 @@ final class IconProvider: @unchecked Sendable {
         queue.qualityOfService = .userInitiated
     }
 
+    /// The finished icon, if it has been drawn already. Safe to call while drawing a view.
     func cached(_ request: IconRequest) -> CGImage? { cache.object(forKey: Key(request)) }
 
     /// The same icon at whatever size was drawn last, to show until the right size is ready.
     func standIn(for request: IconRequest) -> CGImage? { cache.object(forKey: Key(Self.anySize(request))) }
 
+    /// The key for the latest size drawn. Zero is never a real size.
     private static func anySize(_ request: IconRequest) -> IconRequest {
         var any = request
         any.pixels = 0
         return any
     }
 
+    /// Draws the icon in the background unless it is cached. Cancelling the task skips the work if it hasn't started.
     func image(_ request: IconRequest) async -> CGImage? {
         if let image = cached(request) { return image }
         let operation = BlockOperation()
@@ -94,6 +101,7 @@ final class IconProvider: @unchecked Sendable {
         } onCancel: { operation.cancel() }
     }
 
+    /// Asks macOS for the icon in this look, and falls back to filters if it can't help.
     private func render(_ request: IconRequest) -> CGImage? {
         let url = URL(fileURLWithPath: request.path)
         let points = CGFloat(request.pixels) / 2
@@ -115,25 +123,30 @@ final class IconProvider: @unchecked Sendable {
 
     // MARK: Fallbacks, if a macOS update removes the system renderer
 
+    /// The ordinary icon, from public API.
     private func plain(_ request: IconRequest) -> CGImage? {
         let icon = NSWorkspace.shared.icon(forFile: request.path)
         var rect = CGRect(x: 0, y: 0, width: request.pixels, height: request.pixels)
         return icon.cgImage(forProposedRect: &rect, context: nil, hints: nil)
     }
 
+    /// The ordinary icon after a Core Image filter.
     private func filtered(_ request: IconRequest, _ filter: (CIImage) -> CIImage) -> CGImage? {
         guard let image = plain(request).map(CIImage.init(cgImage:)) else { return nil }
         return context.createCGImage(filter(image), from: image.extent)
     }
 
+    /// Stands in for a monochrome icon.
     private func grayscale(_ request: IconRequest) -> CGImage? {
         filtered(request) { $0.applyingFilter("CIPhotoEffectNoir") }
     }
 
+    /// Stands in for a tinted icon.
     private func tinted(_ request: IconRequest, _ color: NSColor) -> CGImage? {
         filtered(request) { $0.applyingFilter("CIColorMonochrome", parameters: [kCIInputColorKey: CIColor(color: color)!, kCIInputIntensityKey: 1]) }
     }
 
+    /// Redraws an image as a square of 8-bit pixels.
     static func resized(_ image: CGImage, to pixels: Int) -> CGImage? {
         guard let context = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: pixels * 4,
                                       space: CGColorSpace(name: CGColorSpace.displayP3)!,
